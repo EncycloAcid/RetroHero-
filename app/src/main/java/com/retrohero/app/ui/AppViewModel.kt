@@ -126,6 +126,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val scanning = app.library.scanning
     val scanProgress = app.library.scanProgress
     val scanFound = app.library.scanFound
+
+    /** Console editions picked per console, and the unlocks already announced. */
+    val equippedEditions = settings.equippedEditions
+    private val _seenEditions = kotlinx.coroutines.flow.MutableStateFlow(settings.seenEditions)
+    val seenEditions: kotlinx.coroutines.flow.StateFlow<Set<String>> = _seenEditions
+
+    fun equipEdition(console: String, editionId: String?) = settings.equipEdition(console, editionId)
+
+    fun markEditionsSeen(ids: Set<String>) {
+        val all = _seenEditions.value + ids
+        settings.seenEditions = all
+        _seenEditions.value = all
+    }
     val coreStates = app.cores.states
     val folders = settings.romFolders
     val dynamicColor = settings.dynamicColor

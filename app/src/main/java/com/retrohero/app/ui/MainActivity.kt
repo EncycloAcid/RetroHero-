@@ -160,6 +160,8 @@ private fun M3ExpressiveHost(vm: AppViewModel) {
     val scanProgress by vm.scanProgress.collectAsStateWithLifecycle()
     // Read lazily by the library's pull-down, so the count ticking up doesn't recompose the app.
     val scanFoundState = vm.scanFound.collectAsStateWithLifecycle()
+    val equippedEditions by vm.equippedEditions.collectAsStateWithLifecycle()
+    val seenEditions by vm.seenEditions.collectAsStateWithLifecycle()
     val launchState by vm.launchState.collectAsStateWithLifecycle()
     val coreStates by vm.coreStates.collectAsStateWithLifecycle()
     val download by vm.download.collectAsStateWithLifecycle()
@@ -281,6 +283,10 @@ private fun M3ExpressiveHost(vm: AppViewModel) {
         scanning = scanning,
         scanProgress = scanProgress,
         scanFound = { scanFoundState.value },
+        equippedEditions = equippedEditions,
+        seenEditions = seenEditions,
+        onEquipEdition = vm::equipEdition,
+        onMarkEditionsSeen = vm::markEditionsSeen,
         autoSave = autoSave,
         haptics = haptics,
         sharpPixels = sharpPixels,

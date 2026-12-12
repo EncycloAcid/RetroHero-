@@ -47,6 +47,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.runtime.CompositionLocalProvider
+import com.retrohero.app.data.ConsoleEdition
+import com.retrohero.app.data.ConsoleEditions
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
@@ -106,7 +109,16 @@ data class ConsoleHardwareSpec(
     val accentColor: Color,
     val ledColor: Color,
     val insertVerb: String,
+    /** Repaints the drawn console's body for the edition being shown. */
+    val tone: ShellTone = ShellTone.None,
 ) {
+    /** This console in [edition]'s colours; the drawn parts follow through [tone]. */
+    fun withEdition(edition: ConsoleEdition?): ConsoleHardwareSpec {
+        val shell = edition?.shell ?: return this
+        val ref = 0.299f * bodyMid.red + 0.587f * bodyMid.green + 0.114f * bodyMid.blue
+        return copy(tone = ShellTone(Color(shell.toInt()), ref, edition.translucent))
+    }
+
     companion object {
         fun forSystem(systemId: String, mediaSpec: PhysicalMediaSpec): ConsoleHardwareSpec {
             val id = systemId.lowercase(Locale.US)
@@ -221,7 +233,12 @@ data class ConsoleHardwareSpec(
                 )
                 "genesis", "md", "megadrive", "sms", "gg", "32x" -> ConsoleHardwareSpec(
                     systemId = id,
-                    consoleLabel = "Sega Genesis",
+                    consoleLabel = when (id) {
+                        "sms" -> "Master System"
+                        "gg" -> "Game Gear"
+                        "32x" -> "Sega 32X"
+                        else -> "Sega Genesis"
+                    },
                     loaderKind = ConsoleLoaderKind.CARTRIDGE_TOP_SLOT,
                     bodyTop = Color(0xFF2F323B),
                     bodyMid = Color(0xFF1B1D23),
@@ -322,7 +339,20 @@ data class ConsoleHardwareSpec(
                 )
                 else -> ConsoleHardwareSpec(
                     systemId = id,
-                    consoleLabel = systemId.uppercase(Locale.US),
+                    consoleLabel = when (ConsoleEditions.consoleOf(id)) {
+                        "vb" -> "Virtual Boy"
+                        "lynx" -> "Atari Lynx"
+                        "ngp", "ngpc" -> "Neo Geo Pocket"
+                        "ws", "wsc" -> "WonderSwan"
+                        "pce" -> "PC Engine"
+                        "neogeo" -> "Neo Geo AES"
+                        "atari2600" -> "Atari 2600"
+                        "atari7800" -> "Atari 7800"
+                        "coleco" -> "ColecoVision"
+                        "jaguar" -> "Atari Jaguar"
+                        "arcade" -> "Arcade"
+                        else -> systemId.uppercase(Locale.US)
+                    },
                     loaderKind = if (mediaSpec.mediaKind.isOpticalDisc) {
                         ConsoleLoaderKind.DISC_TOP_LID
                     } else {
@@ -634,12 +664,8 @@ object ConsoleInsertionMath {
 @Composable
 private fun rememberConsolePhoto(@DrawableRes resId: Int): ImageBitmap? {
     val context = LocalContext.current
-    return remember(resId) {
-        runCatching {
-            val opts = BitmapFactory.Options().apply { inScaled = false }
-            BitmapFactory.decodeResource(context.resources, resId, opts)?.asImageBitmap()
-        }.getOrNull()
-    }
+    val edition = LocalConsoleEdition.current
+    return remember(resId, edition?.id) { ConsoleArt.photo(context, resId, edition)?.asImageBitmap() }
 }
 
 private fun DrawScope.drawPhotoCentered(
@@ -670,8 +696,14 @@ private fun DrawScope.drawHingedPhotoLid(
     top: Float,
     scale: Float,
     lidOpen: Float,
+    tone: ShellTone = ShellTone.None,
+    shell: Color? = null,
 ) {
     fun x(px: Float) = left + px * scale
+    // The GameCube's purple is a colour, not a grey, so its lid takes shades of the shell directly.
+    fun gc(stock: Long, f: Float): Color = shell?.let {
+        Color((it.red * f).coerceIn(0f, 1f), (it.green * f).coerceIn(0f, 1f), (it.blue * f).coerceIn(0f, 1f), if (tone.translucent) 0.88f else 1f)
+    } ?: Color(stock)
     fun y(px: Float) = top + px * scale
     // Photo-pixel geometry of each lid (measured on console_ps1 / console_gc).
     val spriteX = if (isPs1) 170f else 96f
@@ -698,9 +730,9 @@ private fun DrawScope.drawHingedPhotoLid(
     if (isPs1) {
         val l = x(152f)
         val w = 408f * scale
-        drawOval(Color(0xFF6E7076), Offset(l, lidTop + 6f * scale * c), Size(w, lidH))
+        drawOval(tone(Color(0xFF6E7076)), Offset(l, lidTop + 6f * scale * c), Size(w, lidH))
         drawOval(
-            brush = Brush.verticalGradient(0f to Color(0xFFB9BBC0), 0.6f to Color(0xFFA3A5AB), 1f to Color(0xFF8F9197), startY = lidTop, endY = lidBottom),
+            brush = Brush.verticalGradient(0f to tone(Color(0xFFB9BBC0)), 0.6f to tone(Color(0xFFA3A5AB)), 1f to tone(Color(0xFF8F9197)), startY = lidTop, endY = lidBottom),
             topLeft = Offset(l, lidTop),
             size = Size(w, lidH),
         )
@@ -708,7 +740,7 @@ private fun DrawScope.drawHingedPhotoLid(
             val a = ((c - 0.4f) / 0.6f).coerceIn(0f, 1f)
             val inset = 0.13f
             drawOval(
-                Color(0xFF7D7F85).copy(alpha = 0.7f * a),
+                tone(Color(0xFF7D7F85)).copy(alpha = 0.7f * a),
                 Offset(l + w * inset, lidTop + lidH * inset),
                 Size(w * (1 - 2 * inset), lidH * (1 - 2 * inset)),
                 style = Stroke(1.4.dp.toPx()),
@@ -719,9 +751,9 @@ private fun DrawScope.drawHingedPhotoLid(
         val l = x(100f)
         val w = 516f * scale
         val r = CornerRadius(26f * scale, 26f * scale * (lidH / (240f * scale)).coerceIn(0.2f, 1f))
-        drawRoundRect(Color(0xFF2E2766), Offset(l, lidTop + 8f * scale * c), Size(w, lidH), r)
+        drawRoundRect(gc(0xFF2E2766, 0.45f), Offset(l, lidTop + 8f * scale * c), Size(w, lidH), r)
         drawRoundRect(
-            brush = Brush.verticalGradient(0f to Color(0xFF6A5EBE), 0.5f to Color(0xFF5348A3), 1f to Color(0xFF41378A), startY = lidTop, endY = lidBottom),
+            brush = Brush.verticalGradient(0f to gc(0xFF6A5EBE, 1.18f), 0.5f to gc(0xFF5348A3, 0.95f), 1f to gc(0xFF41378A, 0.78f), startY = lidTop, endY = lidBottom),
             topLeft = Offset(l, lidTop),
             size = Size(w, lidH),
             cornerRadius = r,
@@ -731,9 +763,9 @@ private fun DrawScope.drawHingedPhotoLid(
             // The round grip recess in the middle of the GameCube lid.
             val gw = 170f * scale
             val gh = lidH * 0.42f
-            val gc = Offset(l + w / 2f, lidTop + lidH * 0.5f)
-            drawOval(Color(0xFF3A3080).copy(alpha = 0.85f * a), Offset(gc.x - gw / 2f, gc.y - gh / 2f), Size(gw, gh))
-            drawOval(Color.White.copy(alpha = 0.22f * a), Offset(gc.x - gw / 2f, gc.y - gh / 2f), Size(gw, gh), style = Stroke(1.2.dp.toPx()))
+            val grip = Offset(l + w / 2f, lidTop + lidH * 0.5f)
+            drawOval(gc(0xFF3A3080, 0.68f).copy(alpha = 0.85f * a), Offset(grip.x - gw / 2f, grip.y - gh / 2f), Size(gw, gh))
+            drawOval(Color.White.copy(alpha = 0.22f * a), Offset(grip.x - gw / 2f, grip.y - gh / 2f), Size(gw, gh), style = Stroke(1.2.dp.toPx()))
             drawRoundRect(Color.White.copy(alpha = 0.18f * a), Offset(l, lidTop), Size(w, lidH), r, style = Stroke(1.2.dp.toPx()))
         }
     }
@@ -848,6 +880,24 @@ internal fun ConsoleInsertionStageContent(
     frame: ConsoleInsertionFrame,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
+    edition: ConsoleEdition? = null,
+) {
+    val equipped = LocalEquippedEditions.current
+    val shownEdition = edition ?: equipped[ConsoleEditions.consoleOf(hwSpec.systemId)]?.let { ConsoleEditions.find(it) }
+    CompositionLocalProvider(LocalConsoleEdition provides shownEdition) {
+        ConsoleInsertionStageBody(game, spec, hwSpec.withEdition(shownEdition), textures, frame, onSkip, modifier)
+    }
+}
+
+@Composable
+private fun ConsoleInsertionStageBody(
+    game: Game,
+    spec: PhysicalMediaSpec,
+    hwSpec: ConsoleHardwareSpec,
+    textures: ResolvedPhysicalTextures,
+    frame: ConsoleInsertionFrame,
+    onSkip: () -> Unit,
+    modifier: Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val isDisc = spec.mediaKind.isOpticalDisc
@@ -959,6 +1009,7 @@ internal fun ConsoleInsertionStageContent(
                     )
                     ConsoleLoaderKind.DISC_SLIDE_TRAY -> Ps2SlideTrayInsertionStage(
                         spec = spec,
+                        hwSpec = hwSpec,
                         textures = textures,
                         frame = frame,
                         modifier = Modifier.fillMaxSize(),
@@ -1350,25 +1401,40 @@ private fun HomeConsolePhotoTopSlotStage(
         "n64" -> R.drawable.console_n64
         else -> R.drawable.console_genesis
     }
-    val photo = rememberConsolePhoto(resId)
+    // Consoles without a photo are drawn (see ConsoleDrawings), in the edition's colours.
+    val drawnId = ConsoleEditions.consoleOf(id).takeIf { it in ConsoleDrawings.consoles }
+    val drawnLayout = drawnId?.let { ConsoleDrawings.layout(it) }
+    val edition = LocalConsoleEdition.current
+    val context = LocalContext.current
+    val photo = if (drawnId != null) {
+        remember(drawnId, edition?.id) {
+            ConsoleDrawings.appContext = context.applicationContext
+            ConsoleArt.drawn(drawnId, edition)?.asImageBitmap()
+        }
+    } else {
+        rememberConsolePhoto(resId)
+    }
 
-    val consoleW = when (id) {
-        "snes" -> 332f
-        "n64" -> 332f
+    val consoleW = when {
+        drawnLayout != null -> if (drawnLayout.heightPx > 560) 240f else 322f
+        id == "snes" -> 332f
+        id == "n64" -> 332f
         else -> 322f
     }
-    val consoleH = when (id) {
-        "snes" -> consoleW * (453f / 720f)
-        "n64" -> consoleW * (438f / 720f)
+    val consoleH = when {
+        drawnLayout != null -> consoleW * (drawnLayout.heightPx / 720f)
+        id == "snes" -> consoleW * (453f / 720f)
+        id == "n64" -> consoleW * (438f / 720f)
         else -> consoleW * (514f / 720f)
     }
-    val consoleTopY = when (id) {
-        "snes" -> 134f
-        "n64" -> 138f
+    val consoleTopY = when {
+        drawnLayout != null -> (340f - consoleH).coerceAtLeast(20f)
+        id == "snes" -> 134f
+        id == "n64" -> 138f
         else -> 114f
     }
-    val slotCxFrac = if (id == "snes" || id == "n64") 0.50f else 0.60f
-    val slotLipFrac = when (id) {
+    val slotCxFrac = drawnLayout?.slotCx ?: if (id == "snes" || id == "n64") 0.50f else 0.60f
+    val slotLipFrac = drawnLayout?.slotLip ?: when (id) {
         "snes" -> 0.265f
         "n64" -> 0.255f
         else -> 0.305f
@@ -1376,12 +1442,13 @@ private fun HomeConsolePhotoTopSlotStage(
     val slotLipY = consoleTopY + consoleH * slotLipFrac
     val slotOffsetX = (slotCxFrac - 0.5f) * consoleW
 
-    val cartW = when (id) {
+    val cartScale = consoleW / 322f
+    val cartW = drawnLayout?.cartW?.times(cartScale) ?: when (id) {
         "snes" -> 200f
         "n64" -> 164f
         else -> 160f
     }
-    val cartH = when (id) {
+    val cartH = drawnLayout?.cartH?.times(cartScale) ?: when (id) {
         "snes" -> 166f
         "n64" -> 148f
         else -> 144f
@@ -1390,9 +1457,10 @@ private fun HomeConsolePhotoTopSlotStage(
     val endY = slotLipY - cartH * 0.56f
     val yDp = startY + (endY - startY) * frame.insertDepth
 
-    val (ledXFrac, ledYFrac) = when (id) {
-        "snes" -> 0.175f to 0.425f
-        "n64" -> 0.500f to 0.780f
+    val (ledXFrac, ledYFrac) = when {
+        drawnLayout != null -> drawnLayout.ledX to drawnLayout.ledY
+        id == "snes" -> 0.175f to 0.425f
+        id == "n64" -> 0.500f to 0.780f
         else -> 0.605f to 0.705f
     }
 
@@ -1711,6 +1779,7 @@ private fun DiscTopLidStage(
         // The lid is solid now and covers the disc itself, so the disc never fades.
         val discAlpha = 1f
         val lidClosing = frame.lidOpen < 0.999f && body != null && lidSprite != null
+        val lidShell = LocalConsoleEdition.current?.shell?.let { Color(it.toInt()) }
 
         Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.fillMaxSize()) {
@@ -1808,6 +1877,8 @@ private fun DiscTopLidStage(
                         top = top,
                         scale = cw / 720f,
                         lidOpen = frame.lidOpen,
+                        tone = hwSpec.tone,
+                        shell = lidShell,
                     )
                 }
 
@@ -1985,6 +2056,7 @@ private fun PspPhotoRearUmdStage(
 @Composable
 private fun Ps2SlideTrayInsertionStage(
     spec: PhysicalMediaSpec,
+    hwSpec: ConsoleHardwareSpec,
     textures: ResolvedPhysicalTextures,
     frame: ConsoleInsertionFrame,
     modifier: Modifier = Modifier,
@@ -1999,7 +2071,7 @@ private fun Ps2SlideTrayInsertionStage(
     val discAlpha = (frame.trayOut * 1.4f).coerceIn(0f, 1f)
 
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
-        Canvas(Modifier.fillMaxSize()) { drawPs2ConsoleBack(frame) }
+        Canvas(Modifier.fillMaxSize()) { drawPs2ConsoleBack(frame, hwSpec.tone) }
 
         val clipModifier = if (frame.seated) {
             Modifier
@@ -2040,7 +2112,7 @@ private fun Ps2SlideTrayInsertionStage(
             }
         }
 
-        Canvas(Modifier.fillMaxSize()) { drawPs2ConsoleFront(frame) }
+        Canvas(Modifier.fillMaxSize()) { drawPs2ConsoleFront(frame, hwSpec.tone) }
     }
 }
 

@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
@@ -159,6 +160,8 @@ internal fun M3SettingsPage(
     onBackup: () -> Unit,
     onRestore: () -> Unit,
     onOpenCrashReports: () -> Unit = {},
+    onOpenConsoleCollection: () -> Unit = {},
+    consoleCollectionSummary: String = "",
     crashReportCount: Int = 0,
     hiddenGameCount: Int = 0,
     onRestoreHiddenGames: () -> Unit = {},
@@ -395,6 +398,33 @@ internal fun M3SettingsPage(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                }
+            }
+
+            // 3a. Console collection: rare console editions unlocked by play time.
+            item(key = "m3_set_consoles") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(cs.surfaceContainerHigh)
+                        .clickable(onClick = onOpenConsoleCollection)
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    M3ShapeBadge(polygon = MaterialShapes.Cookie9Sided, containerColor = cs.tertiaryContainer, size = 44.dp) {
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = cs.onTertiaryContainer, modifier = Modifier.size(22.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Console collection", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+                        Text(
+                            "Unlock rare console editions by playing · $consoleCollectionSummary",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
                 }
             }
 

@@ -102,6 +102,28 @@ class Settings(context: Context) {
         get() = prefs.getInt("run_ahead_frames", 0).coerceIn(0, 2)
         set(v) = prefs.edit { putInt("run_ahead_frames", v.coerceIn(0, 2)) }
 
+    // ---- Console editions ----
+    private val _equippedEditions = MutableStateFlow(loadEquippedEditions())
+    /** The edition picked for each console (console id -> edition id). Missing means stock. */
+    val equippedEditions: StateFlow<Map<String, String>> = _equippedEditions
+
+    private fun loadEquippedEditions(): Map<String, String> =
+        prefs.all.filterKeys { it.startsWith("edition_") }
+            .mapNotNull { (k, v) -> (v as? String)?.let { k.removePrefix("edition_") to it } }
+            .toMap()
+
+    fun equipEdition(console: String, editionId: String?) {
+        prefs.edit {
+            if (editionId == null) remove("edition_$console") else putString("edition_$console", editionId)
+        }
+        _equippedEditions.value = loadEquippedEditions()
+    }
+
+    /** Editions the player has already been told about, so each unlock is announced once. */
+    var seenEditions: Set<String>
+        get() = prefs.getStringSet("editions_seen", emptySet())!!.toSet()
+        set(v) = prefs.edit { putStringSet("editions_seen", v) }
+
     /** Show live FPS, frame time (ms), and Run-Ahead status pill while playing. */
     var showPerfHud: Boolean
         get() = prefs.getBoolean("show_perf_hud", false)

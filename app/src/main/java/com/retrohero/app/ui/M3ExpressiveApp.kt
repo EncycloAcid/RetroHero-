@@ -94,6 +94,10 @@ fun M3ExpressiveAppView(
     scanning: Boolean = false,
     scanProgress: String = "",
     scanFound: () -> Int = { 0 },
+    equippedEditions: Map<String, String> = emptyMap(),
+    seenEditions: Set<String> = emptySet(),
+    onEquipEdition: (console: String, editionId: String?) -> Unit = { _, _ -> },
+    onMarkEditionsSeen: (Set<String>) -> Unit = {},
     autoSave: Boolean = true,
     haptics: Boolean = true,
     sharpPixels: Boolean = false,
@@ -185,6 +189,14 @@ fun M3ExpressiveAppView(
     var librarySystemFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var detailGameId by rememberSaveable { mutableStateOf<String?>(null) }
     var quickAddOpen by rememberSaveable { mutableStateOf(false) }
+    var consoleCollectionOpen by rememberSaveable { mutableStateOf(false) }
+
+    // Console editions earned by play time, and the ones not announced yet.
+    val editionSeconds = remember(games, stats) { com.retrohero.app.data.ConsoleEditions.secondsByConsole(games, stats) }
+    val unlockedEditions = remember(editionSeconds) { com.retrohero.app.data.ConsoleEditions.unlockedIds(editionSeconds) }
+    val freshEditions = remember(unlockedEditions, seenEditions) {
+        (unlockedEditions - seenEditions).mapNotNull { com.retrohero.app.data.ConsoleEditions.find(it) }
+    }
 
     val detailGame = remember(detailGameId, games) {
         detailGameId?.let { id -> games.firstOrNull { it.id == id } }
@@ -217,6 +229,7 @@ fun M3ExpressiveAppView(
     CompositionLocalProvider(
         LocalToolbarInset provides 104.dp,
         LocalReducedMotion provides reducedMotion,
+        com.retrohero.app.ui.components.LocalEquippedEditions provides equippedEditions,
     ) {
         Box(
             Modifier
@@ -341,6 +354,8 @@ fun M3ExpressiveAppView(
                                 onBackup = onBackup,
                                 onRestore = onRestore,
                                 onOpenCrashReports = onOpenCrashReports,
+                                onOpenConsoleCollection = { consoleCollectionOpen = true },
+                                consoleCollectionSummary = "${unlockedEditions.size} unlocked",
                                 crashReportCount = crashReportCount,
                                 hiddenGameCount = hiddenGameCount,
                                 onRestoreHiddenGames = onRestoreHiddenGames,
@@ -446,6 +461,7 @@ fun M3ExpressiveAppView(
             }
 
             BackHandler(enabled = quickAddOpen) { quickAddOpen = false }
+            BackHandler(enabled = consoleCollectionOpen) { consoleCollectionOpen = false }
             BackHandler(enabled = detailGame != null) { detailGameId = null }
 
             // Independent fading backdrop scrim behind Quick Add sheet
@@ -535,6 +551,39 @@ fun M3ExpressiveAppView(
                     allGames = games,
                     onOpenGame = { target -> detailGameId = target.id },
                     onDismiss = { detailGameId = null },
+                )
+            }
+
+            // Console collection: every console's editions, unlocked by play time.
+            AnimatedVisibility(
+                visible = consoleCollectionOpen,
+                enter = if (reducedMotion) fadeIn(tween(150)) else slideInVertically(spring(dampingRatio = 0.82f, stiffness = 360f)) { it / 6 } + fadeIn(tween(200)),
+                exit = if (reducedMotion) fadeOut(tween(120)) else slideOutVertically(tween(180)) { it / 8 } + fadeOut(tween(150)),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(Modifier.fillMaxSize().background(cs.background).windowInsetsPadding(WindowInsets.statusBars)) {
+                    M3ConsoleCollectionPage(
+                        games = games,
+                        stats = stats,
+                        equipped = equippedEditions,
+                        onEquip = onEquipEdition,
+                        onBack = { consoleCollectionOpen = false },
+                    )
+                }
+            }
+
+            if (freshEditions.isNotEmpty() && !consoleCollectionOpen && detailGame == null) {
+                NewEditionDialog(
+                    unlocked = freshEditions,
+                    onEquip = { e ->
+                        onEquipEdition(e.console, e.id)
+                        onMarkEditionsSeen(unlockedEditions)
+                    },
+                    onOpenCollection = {
+                        onMarkEditionsSeen(unlockedEditions)
+                        consoleCollectionOpen = true
+                    },
+                    onDismiss = { onMarkEditionsSeen(unlockedEditions) },
                 )
             }
 

@@ -679,7 +679,7 @@ internal fun M3FoldersManagerPage(
 }
 
 @Composable
-private fun SubPageHeader(
+internal fun SubPageHeader(
     eyebrow: String,
     title: String,
     onBack: () -> Unit,
