@@ -3501,6 +3501,140 @@ private fun buildCartridgeSilhouettePath(
             path.quadTo(l, b, l, b - rad)
             path.close()
         }
+        spec.mediaKind == PhysicalMediaKind.CART_NEOGEO -> {
+            // Neo Geo AES: a big squared-off black slab with softened corners.
+            path.addRoundRect(RectF(w * 0.03f, h * 0.03f, w * 0.97f, h * 0.97f), w * 0.028f, w * 0.028f, AndroidPath.Direction.CW)
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_ATARI -> {
+            // Atari 2600 family: rounded label end on top, body stepping in to a narrower connector end.
+            val l = w * 0.04f; val r = w * 0.96f; val t = h * 0.03f; val b = h * 0.97f
+            val neckL = w * 0.085f; val neckR = w * 0.915f; val stepY = h * 0.70f
+            val top = w * 0.10f; val rad = w * 0.03f
+            path.moveTo(l + top, t)
+            path.lineTo(r - top, t)
+            path.quadTo(r, t, r, t + top)
+            path.lineTo(r, stepY - rad)
+            path.quadTo(r, stepY, r - rad, stepY)
+            path.lineTo(neckR, stepY + rad)
+            path.lineTo(neckR, b - rad)
+            path.quadTo(neckR, b, neckR - rad, b)
+            path.lineTo(neckL + rad, b)
+            path.quadTo(neckL, b, neckL, b - rad)
+            path.lineTo(neckL, stepY + rad)
+            path.lineTo(l + rad, stepY)
+            path.quadTo(l, stepY, l, stepY - rad)
+            path.lineTo(l, t + top)
+            path.quadTo(l, t, l + top, t)
+            path.close()
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_JAGUAR -> {
+            // Atari Jaguar: wide body with the moulded carry handle rising from the top centre.
+            val l = w * 0.035f; val r = w * 0.965f; val bodyT = h * 0.17f; val b = h * 0.97f
+            val hl = w * 0.30f; val hr = w * 0.70f; val ht = h * 0.025f; val rad = w * 0.035f
+            path.moveTo(l + rad, bodyT)
+            path.lineTo(hl - rad, bodyT)
+            path.quadTo(hl, bodyT, hl, bodyT - rad)
+            path.lineTo(hl, ht + rad)
+            path.quadTo(hl, ht, hl + rad, ht)
+            path.lineTo(hr - rad, ht)
+            path.quadTo(hr, ht, hr, ht + rad)
+            path.lineTo(hr, bodyT - rad)
+            path.quadTo(hr, bodyT, hr + rad, bodyT)
+            path.lineTo(r - rad, bodyT)
+            path.quadTo(r, bodyT, r, bodyT + rad)
+            path.lineTo(r, b - rad)
+            path.quadTo(r, b, r - rad, b)
+            path.lineTo(l + rad, b)
+            path.quadTo(l, b, l, b - rad)
+            path.lineTo(l, bodyT + rad)
+            path.quadTo(l, bodyT, l + rad, bodyT)
+            path.close()
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_VIRTUALBOY -> {
+            // Virtual Boy: thin black pak, generously rounded top corners, square connector edge.
+            val l = w * 0.04f; val r = w * 0.96f; val t = h * 0.04f; val b = h * 0.96f
+            val top = w * 0.13f; val bot = w * 0.025f
+            path.moveTo(l + top, t)
+            path.lineTo(r - top, t)
+            path.quadTo(r, t, r, t + top)
+            path.lineTo(r, b - bot)
+            path.quadTo(r, b, r - bot, b)
+            path.lineTo(l + bot, b)
+            path.quadTo(l, b, l, b - bot)
+            path.lineTo(l, t + top)
+            path.quadTo(l, t, l + top, t)
+            path.close()
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_POCKET -> {
+            // Neo Geo Pocket / WonderSwan: a wider rounded grip head over a slimmer body.
+            val l = w * 0.04f; val r = w * 0.96f; val t = h * 0.03f; val b = h * 0.97f
+            val bodyL = w * 0.10f; val bodyR = w * 0.90f; val headB = h * 0.30f
+            val rad = w * 0.12f; val small = w * 0.03f
+            path.moveTo(l + rad, t)
+            path.lineTo(r - rad, t)
+            path.quadTo(r, t, r, t + rad)
+            path.lineTo(r, headB - small)
+            path.quadTo(r, headB, r - small, headB)
+            path.lineTo(bodyR, headB + small)
+            path.lineTo(bodyR, b - small)
+            path.quadTo(bodyR, b, bodyR - small, b)
+            path.lineTo(bodyL + small, b)
+            path.quadTo(bodyL, b, bodyL, b - small)
+            path.lineTo(bodyL, headB + small)
+            path.lineTo(l + small, headB)
+            path.quadTo(l, headB, l, headB - small)
+            path.lineTo(l, t + rad)
+            path.quadTo(l, t, l + rad, t)
+            path.close()
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_LYNX -> {
+            // Atari Lynx card: flat card whose top edge bows up into a curved grip lip.
+            val l = w * 0.05f; val r = w * 0.95f; val shoulder = h * 0.13f; val b = h * 0.96f; val rad = w * 0.04f
+            path.moveTo(l, shoulder)
+            path.quadTo(w * 0.5f, -h * 0.03f, r, shoulder)
+            path.lineTo(r, b - rad)
+            path.quadTo(r, b, r - rad, b)
+            path.lineTo(l + rad, b)
+            path.quadTo(l, b, l, b - rad)
+            path.close()
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_SMS -> {
+            // Master System: wide flat cart with finger notches cut into both upper sides.
+            val l = w * 0.03f; val r = w * 0.97f; val t = h * 0.04f; val b = h * 0.96f
+            val notch = w * 0.03f; val n0 = h * 0.18f; val n1 = h * 0.46f; val rad = w * 0.025f
+            path.moveTo(l + rad, t)
+            path.lineTo(r - rad, t)
+            path.quadTo(r, t, r, t + rad)
+            path.lineTo(r, n0)
+            path.quadTo(r - notch, n0, r - notch, n0 + notch)
+            path.lineTo(r - notch, n1 - notch)
+            path.quadTo(r - notch, n1, r, n1)
+            path.lineTo(r, b - rad)
+            path.quadTo(r, b, r - rad, b)
+            path.lineTo(l + rad, b)
+            path.quadTo(l, b, l, b - rad)
+            path.lineTo(l, n1)
+            path.quadTo(l + notch, n1, l + notch, n1 - notch)
+            path.lineTo(l + notch, n0 + notch)
+            path.quadTo(l + notch, n0, l, n0)
+            path.lineTo(l, t + rad)
+            path.quadTo(l, t, l + rad, t)
+            path.close()
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_GAMEGEAR -> {
+            // Game Gear: nearly square, with both top corners cut at an angle.
+            val l = w * 0.04f; val r = w * 0.96f; val t = h * 0.04f; val b = h * 0.96f
+            val cut = w * 0.12f; val rad = w * 0.03f
+            path.moveTo(l + cut, t)
+            path.lineTo(r - cut, t)
+            path.lineTo(r, t + cut)
+            path.lineTo(r, b - rad)
+            path.quadTo(r, b, r - rad, b)
+            path.lineTo(l + rad, b)
+            path.quadTo(l, b, l, b - rad)
+            path.lineTo(l, t + cut)
+            path.close()
+        }
         else -> {
             // SNES / TurboGrafx / generic sculpted cartridge
             path.addRoundRect(RectF(w * 0.025f, h * 0.025f, w * 0.975f, h * 0.975f), 26f, 26f, AndroidPath.Direction.CW)
@@ -3676,6 +3810,75 @@ internal fun buildProceduralCartFrontBitmap(
                 }
             }
         }
+        spec.mediaKind == PhysicalMediaKind.CART_NEOGEO -> {
+            // AES: a deep ribbed grip band across the top and NEO·GEO pressed into it.
+            for (i in 0..8) {
+                val gy = h * 0.045f + i * (h * 0.018f)
+                p.color = shadeArgb(shellArgb, 0.55f)
+                c.drawRect(w * 0.06f, gy, w * 0.94f, gy + h * 0.008f, p)
+                p.color = shadeArgb(shellArgb, 1.45f)
+                c.drawRect(w * 0.06f, gy + h * 0.008f, w * 0.94f, gy + h * 0.011f, p)
+            }
+            drawEmbossedCartridgeText(c, "NEO·GEO", w * 0.50f, h * 0.235f, 22f, shellArgb, italic = true)
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_ATARI -> {
+            // Grip ridges across the connector end.
+            for (i in 0..6) {
+                val gy = h * 0.74f + i * (h * 0.03f)
+                p.color = shadeArgb(shellArgb, 0.55f)
+                c.drawRect(w * 0.12f, gy, w * 0.88f, gy + h * 0.012f, p)
+                p.color = shadeArgb(shellArgb, 1.5f)
+                c.drawRect(w * 0.12f, gy + h * 0.012f, w * 0.88f, gy + h * 0.016f, p)
+            }
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_JAGUAR -> {
+            // The handle's finger hole, and JAGUAR pressed into the body's top edge.
+            p.color = shadeArgb(shellArgb, 0.35f)
+            c.drawRoundRect(RectF(w * 0.36f, h * 0.06f, w * 0.64f, h * 0.13f), 14f, 14f, p)
+            drawEmbossedCartridgeText(c, "JAGUAR", w * 0.50f, h * 0.205f, 18f, shellArgb)
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_VIRTUALBOY -> {
+            p.color = shadeArgb(shellArgb, 0.70f)
+            c.drawRoundRect(RectF(w * 0.20f, h * 0.06f, w * 0.80f, h * 0.15f), 18f, 18f, p)
+            drawEmbossedCartridgeText(c, "VIRTUAL BOY", w * 0.50f, h * 0.112f, 17f, shellArgb, italic = true)
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_POCKET -> {
+            for (i in 0..2) {
+                val gy = h * 0.07f + i * (h * 0.035f)
+                p.color = shadeArgb(shellArgb, 0.6f)
+                c.drawRoundRect(RectF(w * 0.18f, gy, w * 0.82f, gy + h * 0.014f), 4f, 4f, p)
+                p.color = shadeArgb(shellArgb, 1.35f)
+                c.drawRect(w * 0.18f, gy + h * 0.014f, w * 0.82f, gy + h * 0.019f, p)
+            }
+            drawEmbossedCartridgeText(c, if (id == "ws") "WonderSwan" else "NEOGEO POCKET", w * 0.50f, h * 0.225f, 15f, shellArgb, italic = id == "ws")
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_LYNX -> {
+            // Ridges following the curved lip.
+            p.style = Paint.Style.STROKE
+            for (i in 0..3) {
+                val yy = h * 0.08f + i * h * 0.028f
+                val lip = AndroidPath().apply { moveTo(w * 0.12f, yy + h * 0.07f); quadTo(w * 0.5f, yy - h * 0.04f, w * 0.88f, yy + h * 0.07f) }
+                p.strokeWidth = 3f
+                p.color = shadeArgb(shellArgb, 0.6f)
+                c.drawPath(lip, p)
+            }
+            p.style = Paint.Style.FILL
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_SMS -> {
+            p.color = shadeArgb(shellArgb, 1.24f)
+            c.drawRoundRect(RectF(w * 0.30f, h * 0.06f, w * 0.70f, h * 0.15f), 16f, 16f, p)
+            drawEmbossedCartridgeText(c, "SEGA", w * 0.50f, h * 0.11f, 18f, shellArgb)
+        }
+        spec.mediaKind == PhysicalMediaKind.CART_GAMEGEAR -> {
+            for (i in 0..3) {
+                val gy = h * 0.06f + i * (h * 0.028f)
+                p.color = shadeArgb(shellArgb, 0.6f)
+                c.drawRect(w * 0.2f, gy, w * 0.8f, gy + h * 0.011f, p)
+                p.color = shadeArgb(shellArgb, 1.35f)
+                c.drawRect(w * 0.2f, gy + h * 0.011f, w * 0.8f, gy + h * 0.015f, p)
+            }
+            drawEmbossedCartridgeText(c, "SEGA", w * 0.50f, h * 0.20f, 16f, shellArgb)
+        }
         id == "3ds" || id == "nds" || id == "switch" -> {
             // Tactile molded top pull lip groove on DS / 3DS / Switch Game Cards
             val grooveL = if (id == "switch") w * 0.20f else w * 0.12f
@@ -3706,6 +3909,14 @@ internal fun buildProceduralCartFrontBitmap(
         spec.mediaKind == PhysicalMediaKind.CART_SNES -> RectF(w * 0.175f, h * 0.150f, w * 0.825f, h * 0.815f)
         spec.mediaKind == PhysicalMediaKind.CART_N64 -> RectF(w * 0.155f, h * 0.175f, w * 0.845f, h * 0.835f)
         spec.mediaKind == PhysicalMediaKind.CART_SEGA -> RectF(w * 0.145f, h * 0.165f, w * 0.855f, h * 0.845f)
+        spec.mediaKind == PhysicalMediaKind.CART_NEOGEO -> RectF(w * 0.10f, h * 0.29f, w * 0.90f, h * 0.90f)
+        spec.mediaKind == PhysicalMediaKind.CART_ATARI -> RectF(w * 0.13f, h * 0.09f, w * 0.87f, h * 0.66f)
+        spec.mediaKind == PhysicalMediaKind.CART_JAGUAR -> RectF(w * 0.10f, h * 0.27f, w * 0.90f, h * 0.90f)
+        spec.mediaKind == PhysicalMediaKind.CART_VIRTUALBOY -> RectF(w * 0.12f, h * 0.20f, w * 0.88f, h * 0.88f)
+        spec.mediaKind == PhysicalMediaKind.CART_POCKET -> RectF(w * 0.16f, h * 0.31f, w * 0.84f, h * 0.90f)
+        spec.mediaKind == PhysicalMediaKind.CART_LYNX -> RectF(w * 0.12f, h * 0.25f, w * 0.88f, h * 0.88f)
+        spec.mediaKind == PhysicalMediaKind.CART_SMS -> RectF(w * 0.12f, h * 0.20f, w * 0.88f, h * 0.86f)
+        spec.mediaKind == PhysicalMediaKind.CART_GAMEGEAR -> RectF(w * 0.13f, h * 0.27f, w * 0.87f, h * 0.88f)
         else -> RectF(w * 0.14f, h * 0.14f, w * 0.86f, h * 0.82f)
     }
 

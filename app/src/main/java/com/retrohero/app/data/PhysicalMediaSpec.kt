@@ -40,6 +40,24 @@ enum class PhysicalMediaKind(
     CART_SEGA("Cartridge", isOpticalDisc = false, defaultAspect = 1.32f, thicknessRatio = 0.11f),
     CART_HUCARD("Game Card", isOpticalDisc = false, defaultAspect = 0.68f, thicknessRatio = 0.04f),
     CART_ARCADE_PCB("ROM Board", isOpticalDisc = false, defaultAspect = 1.25f, thicknessRatio = 0.08f),
+    // Proportions below from community measurements (ConsoleMods wiki / AtariAge), width / height
+    // with the label facing you, thickness relative to the long side.
+    /** Neo Geo AES: the huge black slab, ~190.5 x 146 x 32 mm. */
+    CART_NEOGEO("Cartridge", isOpticalDisc = false, defaultAspect = 1.30f, thicknessRatio = 0.17f),
+    /** Atari 2600 / 5200 / 7800, ColecoVision, Intellivision, Odyssey²: ~82 x 98 x 20 mm. */
+    CART_ATARI("Cartridge", isOpticalDisc = false, defaultAspect = 0.86f, thicknessRatio = 0.20f),
+    /** Atari Jaguar: 108 x 88.4 mm, with the carry handle on top. */
+    CART_JAGUAR("Cartridge", isOpticalDisc = false, defaultAspect = 1.22f, thicknessRatio = 0.18f),
+    /** Virtual Boy: 75.8 x 68.4 x 6.6 mm, thin. */
+    CART_VIRTUALBOY("Cartridge", isOpticalDisc = false, defaultAspect = 1.11f, thicknessRatio = 0.09f),
+    /** Neo Geo Pocket / WonderSwan: small handheld carts (~46 x 53 x 9 mm for NGP). */
+    CART_POCKET("Cartridge", isOpticalDisc = false, defaultAspect = 0.88f, thicknessRatio = 0.17f),
+    /** Atari Lynx game card: ~59 x 57 mm and only a few mm thick, with a curved lip. */
+    CART_LYNX("Game Card", isOpticalDisc = false, defaultAspect = 1.03f, thicknessRatio = 0.05f),
+    /** Sega Master System: wide and flat, ~108 x 69 x 16 mm. */
+    CART_SMS("Cartridge", isOpticalDisc = false, defaultAspect = 1.57f, thicknessRatio = 0.15f),
+    /** Game Gear: nearly square, ~66 x 68 x 10 mm. */
+    CART_GAMEGEAR("Cartridge", isOpticalDisc = false, defaultAspect = 0.97f, thicknessRatio = 0.15f),
     OPTICAL_DISC("Disc", isOpticalDisc = true, defaultAspect = 1.0f, thicknessRatio = 0.025f),
     MINI_DISC_GC("Mini-Disc", isOpticalDisc = true, defaultAspect = 1.0f, thicknessRatio = 0.028f),
     UMD_DISC("UMD Disc", isOpticalDisc = true, defaultAspect = 1.0f, thicknessRatio = 0.055f),
@@ -133,7 +151,7 @@ data class PhysicalMediaSpec(
             "vb" -> PhysicalMediaSpec(
                 systemId = systemId,
                 caseStyle = RetailCaseStyle.CARDBOARD_LANDSCAPE,
-                mediaKind = PhysicalMediaKind.CART_GAMEBOY,
+                mediaKind = PhysicalMediaKind.CART_VIRTUALBOY,
                 casePlasticColor = Color(0xFF1A0D10),
                 mediaShellColor = Color(0xFF232327),
                 spineHeaderColor = Color(0xFFD50000),
@@ -228,7 +246,7 @@ data class PhysicalMediaSpec(
             "sms", "sg1000" -> PhysicalMediaSpec(
                 systemId = systemId,
                 caseStyle = RetailCaseStyle.CLAMSHELL_PLASTIC,
-                mediaKind = PhysicalMediaKind.CART_SEGA,
+                mediaKind = PhysicalMediaKind.CART_SMS,
                 casePlasticColor = Color(0xFFE8EAEF),
                 mediaShellColor = Color(0xFF22242A),
                 spineHeaderColor = Color(0xFFD32F2F),
@@ -236,7 +254,7 @@ data class PhysicalMediaSpec(
             "gg" -> PhysicalMediaSpec(
                 systemId = systemId,
                 caseStyle = RetailCaseStyle.CARDBOARD_VERTICAL,
-                mediaKind = PhysicalMediaKind.CART_SEGA,
+                mediaKind = PhysicalMediaKind.CART_GAMEGEAR,
                 casePlasticColor = Color(0xFF1C1E26),
                 mediaShellColor = Color(0xFF2A2D35),
                 spineHeaderColor = Color(0xFF1E88E5),
@@ -325,7 +343,7 @@ data class PhysicalMediaSpec(
             "neogeo" -> PhysicalMediaSpec(
                 systemId = systemId,
                 caseStyle = RetailCaseStyle.CLAMSHELL_PLASTIC,
-                mediaKind = PhysicalMediaKind.CART_SEGA,
+                mediaKind = PhysicalMediaKind.CART_NEOGEO,
                 casePlasticColor = Color(0xFF16171B),
                 mediaShellColor = Color(0xFF18191D),
                 spineHeaderColor = Color(0xFFD4AF37),
@@ -333,7 +351,12 @@ data class PhysicalMediaSpec(
             "ngp", "ws", "lynx", "supervision", "pokemini", "gw", "pico8", "j2me" -> PhysicalMediaSpec(
                 systemId = systemId,
                 caseStyle = RetailCaseStyle.CARDBOARD_SQUARE,
-                mediaKind = PhysicalMediaKind.CART_GAMEBOY,
+                // Each of these had borrowed the Game Boy pak (and its "Nintendo GAME BOY" moulding).
+                mediaKind = when (systemId) {
+                    "lynx" -> PhysicalMediaKind.CART_LYNX
+                    "pokemini" -> PhysicalMediaKind.CART_HUCARD
+                    else -> PhysicalMediaKind.CART_POCKET
+                },
                 casePlasticColor = Color(0xFF22252C),
                 mediaShellColor = Color(0xFF373B44),
                 spineHeaderColor = fallbackAccent,
@@ -349,9 +372,17 @@ data class PhysicalMediaSpec(
             else -> PhysicalMediaSpec(
                 systemId = systemId,
                 caseStyle = RetailCaseStyle.CARDBOARD_VERTICAL,
-                mediaKind = PhysicalMediaKind.CART_HUCARD,
+                mediaKind = when (systemId) {
+                    "atari2600", "atari5200", "atari7800", "coleco", "intellivision", "odyssey2", "vectrex", "channelf" -> PhysicalMediaKind.CART_ATARI
+                    "jaguar" -> PhysicalMediaKind.CART_JAGUAR
+                    else -> PhysicalMediaKind.CART_HUCARD
+                },
                 casePlasticColor = Color(0xFF24262E),
-                mediaShellColor = Color(0xFF333640),
+                mediaShellColor = when (systemId) {
+                    "atari2600", "atari5200", "atari7800", "coleco", "jaguar" -> Color(0xFF1C1D21)
+                    "intellivision" -> Color(0xFF26282E)
+                    else -> Color(0xFF333640)
+                },
                 spineHeaderColor = fallbackAccent,
             )
         }

@@ -79,6 +79,25 @@ class PhysicalBoxViewerTest {
         val genesis = PhysicalMediaSpec.forSystem("genesis")
         assertEquals(RetailCaseStyle.CLAMSHELL_PLASTIC, genesis.caseStyle)
         assertEquals(PhysicalMediaKind.CART_SEGA, genesis.mediaKind)
+
+        // Every cartridge system gets its own pak, not another brand's.
+        val expected = mapOf(
+            "neogeo" to PhysicalMediaKind.CART_NEOGEO,
+            "sms" to PhysicalMediaKind.CART_SMS,
+            "gg" to PhysicalMediaKind.CART_GAMEGEAR,
+            "vb" to PhysicalMediaKind.CART_VIRTUALBOY,
+            "ngp" to PhysicalMediaKind.CART_POCKET,
+            "ws" to PhysicalMediaKind.CART_POCKET,
+            "lynx" to PhysicalMediaKind.CART_LYNX,
+            "atari2600" to PhysicalMediaKind.CART_ATARI,
+            "atari7800" to PhysicalMediaKind.CART_ATARI,
+            "coleco" to PhysicalMediaKind.CART_ATARI,
+            "jaguar" to PhysicalMediaKind.CART_JAGUAR,
+        )
+        expected.forEach { (id, kind) -> assertEquals(id, kind, PhysicalMediaSpec.forSystem(id).mediaKind) }
+        listOf("vb", "ngp", "ws", "lynx").forEach { id ->
+            assertTrue("$id must not use the Game Boy pak", PhysicalMediaSpec.forSystem(id).mediaKind != PhysicalMediaKind.CART_GAMEBOY)
+        }
     }
 
     @Test
