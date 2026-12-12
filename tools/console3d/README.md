@@ -89,3 +89,16 @@ added below the back-shell ledge so the slot reads as open:
 
 The slot lip (where the cart disappears) is at 40% of the image height and the opening spans
 13%..87% of its width; `GameBoyGbaPhotoRearSlotStage` uses those numbers.
+
+### Sega Genesis (in the app)
+
+Model: "Sega Genesis Model 2 / Sega Mega Drive" by zerescas on Sketchfab
+(https://sketchfab.com/3d-models/d8feaa413cc847a599e6a484cc4ed2b6), licence CC BY 4.0.
+Textures as shipped, the two slot dust flaps hidden so the slot is open:
+
+    GLTF=genesis2/scene.gltf UNIT=0.0448 LENS=30 NOFLOOR=1 HIDE="Cap 1,Cap 2" TARGET=0,0,2 \
+    S=32 RX=1440 RY=1100 CAM=0,42,70 FIT=<zero mask 1100x1440> OUT=gen.png python sfmodel.py
+    # crop (42,95)-(1398,1005) -> 720x483 -> res/drawable-nodpi/console_genesis.webp
+
+Slot centred, near lip at 28.8% of the height, opening 44.6% of the width; the red power LED
+(in the vent between POWER and RESET) at (0.50, 0.69).

@@ -1430,7 +1430,8 @@ private fun HomeConsolePhotoTopSlotStage(
         drawnLayout != null -> consoleW * (drawnLayout.heightPx / 720f)
         id == "snes" -> consoleW * (453f / 720f)
         id == "n64" -> consoleW * (438f / 720f)
-        else -> consoleW * (514f / 720f)
+        // Genesis Model 2, 3D render (720x483); slot centred, near lip at 28.8%.
+        else -> consoleW * (483f / 720f)
     }
     val consoleTopY = when {
         drawnLayout != null -> (340f - consoleH).coerceAtLeast(20f)
@@ -1438,11 +1439,11 @@ private fun HomeConsolePhotoTopSlotStage(
         id == "n64" -> 138f
         else -> 114f
     }
-    val slotCxFrac = drawnLayout?.slotCx ?: if (id == "snes" || id == "n64") 0.50f else 0.60f
+    val slotCxFrac = drawnLayout?.slotCx ?: 0.50f
     val slotLipFrac = drawnLayout?.slotLip ?: when (id) {
         "snes" -> 0.265f
         "n64" -> 0.255f
-        else -> 0.305f
+        else -> 0.288f
     }
     val slotLipY = consoleTopY + consoleH * slotLipFrac
     val slotOffsetX = (slotCxFrac - 0.5f) * consoleW
@@ -1451,12 +1452,12 @@ private fun HomeConsolePhotoTopSlotStage(
     val cartW = drawnLayout?.cartW?.times(cartScale) ?: when (id) {
         "snes" -> 200f
         "n64" -> 164f
-        else -> 160f
+        else -> 246f
     }
     val cartH = drawnLayout?.cartH?.times(cartScale) ?: when (id) {
         "snes" -> 166f
         "n64" -> 148f
-        else -> 144f
+        else -> 221f
     }
     val startY = 4f
     val endY = slotLipY - cartH * 0.56f
@@ -1466,7 +1467,8 @@ private fun HomeConsolePhotoTopSlotStage(
         drawnLayout != null -> drawnLayout.ledX to drawnLayout.ledY
         id == "snes" -> 0.175f to 0.425f
         id == "n64" -> 0.500f to 0.780f
-        else -> 0.605f to 0.705f
+        // The Model 2's red LED sits in the vent between POWER and RESET.
+        else -> 0.500f to 0.690f
     }
 
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
