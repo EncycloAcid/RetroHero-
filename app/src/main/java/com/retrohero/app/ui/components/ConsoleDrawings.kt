@@ -30,8 +30,9 @@ data class DrawnConsoleLayout(
 )
 
 /**
- * Consoles RetroHero has no photo of, drawn to look like the real hardware: a three-quarter view
- * from slightly above, like the photos, 720 px wide, on a transparent background. Each is drawn
+ * Consoles outside the original photo set: a real photo where RetroHero has one, otherwise drawn
+ * to look like the real hardware: a three-quarter view from slightly above, 720 px wide, on a
+ * transparent background. Each is drawn
  * in its stock colours; editions repaint it afterwards (see [ConsoleArt]).
  */
 object ConsoleDrawings {
@@ -43,19 +44,20 @@ object ConsoleDrawings {
     val consoles = setOf("sms", "gg", "32x", "vb", "lynx", "ngp", "ws", "pce", "neogeo", "atari2600", "atari7800", "coleco", "jaguar", "arcade")
 
     fun layout(console: String): DrawnConsoleLayout? = when (console) {
-        "sms" -> DrawnConsoleLayout(440, 0.60f, 182f / 440f, 0.115f, 0.80f, 150f, 120f)
-        "gg" -> DrawnConsoleLayout(420, 0.50f, 92f / 420f, 0.30f, 0.40f, 112f, 100f)
-        "32x" -> DrawnConsoleLayout(634, 0.60f, 74f / 634f, 0.605f, (120f + 0.705f * 514f) / 634f, 150f, 134f)
-        "vb" -> DrawnConsoleLayout(540, 0.50f, 112f / 540f, 0.27f, 0.36f, 120f, 120f)
-        "lynx" -> DrawnConsoleLayout(380, 0.73f, 86f / 380f, 0.31f, 0.30f, 104f, 96f)
-        "ngp" -> DrawnConsoleLayout(420, 0.50f, 92f / 420f, 0.33f, 0.33f, 100f, 90f)
-        "ws" -> DrawnConsoleLayout(380, 0.50f, 92f / 380f, 0.28f, 0.32f, 104f, 92f)
-        "pce" -> DrawnConsoleLayout(430, 0.50f, 254f / 430f, 0.80f, 0.80f, 96f, 92f)
-        "neogeo" -> DrawnConsoleLayout(430, 0.50f, 172f / 430f, 0.12f, 0.78f, 184f, 150f)
-        "atari2600" -> DrawnConsoleLayout(450, 0.50f, 168f / 450f, 0.09f, 0.70f, 120f, 132f)
-        "atari7800" -> DrawnConsoleLayout(430, 0.50f, 168f / 430f, 0.83f, 0.52f, 120f, 132f)
-        "coleco" -> DrawnConsoleLayout(440, 0.50f, 140f / 440f, 0.86f, 0.80f, 120f, 120f)
-        "jaguar" -> DrawnConsoleLayout(450, 0.50f, 150f / 450f, 0.20f, 0.74f, 150f, 120f)
+        // Photographed consoles: height of the 720 px wide photo, then the slot and power light.
+        "sms" -> DrawnConsoleLayout(351, 0.67f, 0.17f, 0.09f, 0.43f, 150f, 120f)
+        "gg" -> DrawnConsoleLayout(436, 0.50f, 0.05f, 0.28f, 0.30f, 112f, 100f)
+        "32x" -> DrawnConsoleLayout(569, 0.50f, 0.10f, 0.20f, 0.66f, 150f, 134f)
+        "vb" -> DrawnConsoleLayout(670, 0.50f, 0.06f, 0.16f, 0.22f, 120f, 120f)
+        "lynx" -> DrawnConsoleLayout(447, 0.73f, 0.09f, 0.30f, 0.12f, 104f, 96f)
+        "ngp" -> DrawnConsoleLayout(511, 0.50f, 0.05f, 0.30f, 0.14f, 100f, 90f)
+        "ws" -> DrawnConsoleLayout(509, 0.50f, 0.07f, 0.75f, 0.62f, 104f, 92f)
+        "pce" -> DrawnConsoleLayout(453, 0.48f, 0.45f, 0.12f, 0.62f, 96f, 92f)
+        "neogeo" -> DrawnConsoleLayout(462, 0.48f, 0.30f, 0.22f, 0.74f, 184f, 150f)
+        "atari2600" -> DrawnConsoleLayout(440, 0.54f, 0.27f, 0.38f, 0.18f, 120f, 132f)
+        "atari7800" -> DrawnConsoleLayout(526, 0.49f, 0.29f, 0.10f, 0.55f, 120f, 132f)
+        "coleco" -> DrawnConsoleLayout(376, 0.57f, 0.47f, 0.86f, 0.80f, 120f, 120f)
+        "jaguar" -> DrawnConsoleLayout(424, 0.60f, 0.27f, 0.51f, 0.62f, 150f, 120f)
         "arcade" -> DrawnConsoleLayout(720, 0.50f, 52f / 720f, 0.50f, 0.14f, 140f, 110f)
         else -> null
     }
@@ -66,8 +68,34 @@ object ConsoleDrawings {
         else -> null
     }
 
+    /** Real photos (Evan-Amos, public domain, via Wikimedia Commons), cut out of their backdrops. */
+    private fun photoRes(console: String): Int? = when (console) {
+        "sms" -> R.drawable.console_sms
+        "gg" -> R.drawable.console_gg
+        "32x" -> R.drawable.console_32x
+        "vb" -> R.drawable.console_vb
+        "lynx" -> R.drawable.console_lynx
+        "ngp" -> R.drawable.console_ngp
+        "ws" -> R.drawable.console_ws
+        "pce" -> R.drawable.console_pce
+        "neogeo" -> R.drawable.console_neogeo
+        "atari2600" -> R.drawable.console_atari2600
+        "atari7800" -> R.drawable.console_atari7800
+        "coleco" -> R.drawable.console_coleco
+        "jaguar" -> R.drawable.console_jaguar
+        else -> null
+    }
+
     fun render(console: String): Bitmap? {
         val lay = layout(console) ?: return null
+        val ctx = appContext
+        val res = photoRes(console)
+        if (ctx != null && res != null) {
+            val photo = runCatching {
+                BitmapFactory.decodeResource(ctx.resources, res, BitmapFactory.Options().apply { inScaled = false; inPreferredConfig = Bitmap.Config.ARGB_8888 })
+            }.getOrNull()
+            if (photo != null) return if (photo.isMutable) photo else photo.copy(Bitmap.Config.ARGB_8888, true)
+        }
         val bmp = Bitmap.createBitmap(W, lay.heightPx, Bitmap.Config.ARGB_8888)
         val d = Pen(Canvas(bmp))
         when (console) {

@@ -58,6 +58,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -1000,14 +1003,16 @@ private fun ConsoleInsertionStageBody(
                         frame = frame,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    ConsoleLoaderKind.DISC_TOP_LID -> DiscTopLidStage(
+                    ConsoleLoaderKind.DISC_TOP_LID -> photoLidFor(ConsoleEditions.consoleOf(hwSpec.systemId))?.let { lid ->
+                        PhotoTopLidStage(spec, hwSpec, textures, frame, lid, Modifier.fillMaxSize())
+                    } ?: DiscTopLidStage(
                         spec = spec,
                         hwSpec = hwSpec,
                         textures = textures,
                         frame = frame,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    ConsoleLoaderKind.DISC_SLIDE_TRAY -> Ps2SlideTrayInsertionStage(
+                    ConsoleLoaderKind.DISC_SLIDE_TRAY -> if (ConsoleEditions.consoleOf(hwSpec.systemId) == "ps2") PhotoPs2TrayStage(spec, hwSpec, textures, frame, Modifier.fillMaxSize()) else Ps2SlideTrayInsertionStage(
                         spec = spec,
                         hwSpec = hwSpec,
                         textures = textures,
@@ -2168,5 +2173,324 @@ private fun WiiVerticalSlotInsertionStage(
         }
 
         Canvas(Modifier.fillMaxSize()) { drawWiiConsoleFront(hwSpec, frame) }
+    }
+}
+
+// =================================================================================================
+// Real photos for the disc consoles (Evan-Amos, public domain, via Wikimedia Commons).
+// =================================================================================================
+
+/**
+ * Where a top-loading console's lid sits on its photo, in photo pixels (the photo is 720 px
+ * wide, [photoH] tall). The lid hinges along its back edge ([t]); the disc well sits under it.
+ */
+internal data class PhotoLidSpec(
+    @DrawableRes val res: Int,
+    val photoH: Float,
+    val l: Float,
+    val t: Float,
+    val r: Float,
+    val b: Float,
+    val oval: Boolean,
+    val corner: Float,
+    val led: Offset,
+)
+
+internal fun photoLidFor(systemId: String): PhotoLidSpec? = when (systemId) {
+    "saturn" -> PhotoLidSpec(R.drawable.console_saturn, 476f, 186f, 70f, 560f, 256f, false, 74f, Offset(214f, 284f))
+    "segacd" -> PhotoLidSpec(R.drawable.console_segacd, 408f, 381f, 96f, 664f, 284f, false, 78f, Offset(388f, 298f))
+    "dc", "dreamcast" -> PhotoLidSpec(R.drawable.console_dc, 524f, 143f, 78f, 592f, 326f, true, 0f, Offset(250f, 300f))
+    else -> null
+}
+
+private fun lidShape(left: Float, top: Float, w: Float, h: Float, oval: Boolean, corner: Float): Path = Path().apply {
+    if (oval) {
+        addOval(Rect(left, top, left + w, top + h))
+    } else {
+        val cy = corner.coerceAtMost(h / 2f)
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(left, top, left + w, top + h), CornerRadius(corner.coerceAtMost(w / 2f), cy)))
+    }
+}
+
+/**
+ * The real lid, cut from the photo, swinging on its back hinge. Tipped back past upright it
+ * stands behind the bay ([overBay] false draws only that); swinging shut it lies over the bay
+ * ([overBay] true draws only that), so the disc passes between the two.
+ */
+private fun DrawScope.drawPhotoLid(photo: ImageBitmap, lid: PhotoLidSpec, left: Float, top: Float, s: Float, lidOpen: Float, overBay: Boolean) {
+    val scaleBmp = photo.width / 720f
+    val closedH = lid.b - lid.t
+    val ext = hingedExtent(lidOpen, closedH, closedH * 0.62f)
+    if ((ext >= 0f) != overBay) return
+    val hingeY = top + lid.t * s
+    val wl = left + lid.l * s
+    val ww = (lid.r - lid.l) * s
+    val src = IntOffset((lid.l * scaleBmp).roundToInt(), (lid.t * scaleBmp).roundToInt())
+    val srcSize = IntSize(((lid.r - lid.l) * scaleBmp).roundToInt(), (closedH * scaleBmp).roundToInt())
+    if (ext >= 0f) {
+        val h = (ext * s).coerceAtLeast(1f)
+        val shade = ((1f - ext / closedH) * 0.45f).coerceIn(0f, 0.45f)
+        clipPath(lidShape(wl, hingeY, ww, h, lid.oval, (lid.corner * s).coerceAtMost(h / 2f))) {
+            drawImage(
+                image = photo,
+                srcOffset = src,
+                srcSize = srcSize,
+                dstOffset = IntOffset(wl.roundToInt(), hingeY.roundToInt()),
+                dstSize = IntSize(ww.roundToInt(), h.roundToInt().coerceAtLeast(1)),
+                colorFilter = if (shade > 0.01f) ColorFilter.tint(Color.Black.copy(alpha = shade), BlendMode.SrcAtop) else null,
+            )
+        }
+    } else {
+        // Tipped past upright: the lid's underside shows above the hinge.
+        val h = (-ext * s).coerceAtLeast(1f)
+        val shape = lidShape(wl, hingeY - h, ww, h, lid.oval, (lid.corner * s).coerceAtMost(h / 2f))
+        clipPath(shape) {
+            drawImage(
+                image = photo,
+                srcOffset = src,
+                srcSize = srcSize,
+                dstOffset = IntOffset(wl.roundToInt(), (hingeY - h).roundToInt()),
+                dstSize = IntSize(ww.roundToInt(), h.roundToInt().coerceAtLeast(1)),
+                colorFilter = ColorFilter.tint(Color.Black.copy(alpha = 0.62f), BlendMode.SrcAtop),
+            )
+        }
+        drawPath(shape, Color.White.copy(alpha = 0.16f), style = Stroke(1.2.dp.toPx()))
+        // The disc clamp on the underside.
+        drawOval(Color(0xFF3E4452), Offset(wl + ww / 2f - 16.dp.toPx(), hingeY - h * 0.55f - 6.dp.toPx()), Size(32.dp.toPx(), 12.dp.toPx()))
+    }
+}
+
+/** A top-loader from its photo: the real lid swings up on its hinge, the disc drops in, the lid shuts. */
+@Composable
+private fun PhotoTopLidStage(
+    spec: PhysicalMediaSpec,
+    hwSpec: ConsoleHardwareSpec,
+    textures: ResolvedPhysicalTextures,
+    frame: ConsoleInsertionFrame,
+    lid: PhotoLidSpec,
+    modifier: Modifier = Modifier,
+) {
+    val photo = rememberConsolePhoto(lid.res)
+    if (photo == null) {
+        Box(modifier) { Canvas(Modifier.fillMaxSize()) { drawTopLidConsoleBack(hwSpec, frame); drawTopLidConsoleFront(hwSpec, frame) } }
+        return
+    }
+    val consoleW = 322f
+    val k = consoleW / 720f
+    val consoleH = lid.photoH * k
+    val consoleTopY = (334f - consoleH).coerceAtLeast(40f)
+    // The well under the lid, a little inside the lid's edge.
+    val bayCxPx = (lid.l + lid.r) / 2f
+    val bayCyPx = (lid.t + lid.b) / 2f
+    val bayRxDp = (lid.r - lid.l) / 2f * 0.84f * k
+    val bayRyDp = (lid.b - lid.t) / 2f * 0.84f * k
+    val bayCyDp = consoleTopY + bayCyPx * k
+    val bayDxDp = (bayCxPx - 360f) * k
+    val targetForeshorten = (bayRyDp / bayRxDp).coerceIn(0.40f, 0.70f)
+    val discSizeDp = (bayRxDp * 2f * 0.92f) / 0.78f
+    val endY = bayCyDp - discSizeDp * 0.48f
+    val yDp = 4f + (endY - 4f) * frame.insertDepth
+    val foreshortenY = (0.82f - frame.insertDepth * (0.82f - targetForeshorten)).coerceIn(targetForeshorten, 0.90f)
+    val discAlpha = if (frame.lidOpen < 0.42f) (frame.lidOpen / 0.42f).coerceIn(0f, 1f) else 1f
+    val wellShown = frame.lidOpen > 0.002f || frame.insertDepth > 0.002f
+
+    Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
+        Canvas(Modifier.fillMaxSize()) {
+            val left = (size.width - consoleW.dp.toPx()) * 0.5f
+            val top = consoleTopY.dp.toPx()
+            val s = consoleW.dp.toPx() / 720f
+            drawConsoleShadow(size.width * 0.5f, top + consoleH.dp.toPx() + 4.dp.toPx(), consoleW.dp.toPx() * 1.02f, 26.dp.toPx())
+            drawPhotoCentered(photo, left, top, consoleW.dp.toPx(), consoleH.dp.toPx())
+            if (wellShown) {
+                // The open bay: a dark well where the lid was, with the spindle and laser rail.
+                val wl = left + lid.l * s
+                val wt = top + lid.t * s
+                val ww = (lid.r - lid.l) * s
+                val wh = (lid.b - lid.t) * s
+                val shape = lidShape(wl, wt, ww, wh, lid.oval, lid.corner * s)
+                val cx = wl + ww / 2f
+                val cy = wt + wh / 2f
+                drawPath(shape, Brush.radialGradient(0f to Color(0xFF2A2D36), 0.7f to Color(0xFF15171D), 1f to Color(0xFF07080B), center = Offset(cx, cy), radius = ww / 2f))
+                drawPath(shape, Color.Black.copy(alpha = 0.55f), style = Stroke(3.dp.toPx()))
+                drawOval(Color.White.copy(alpha = 0.10f), Offset(cx - bayRxDp.dp.toPx(), cy - bayRyDp.dp.toPx()), Size(bayRxDp.dp.toPx() * 2f, bayRyDp.dp.toPx() * 2f), style = Stroke(1.2.dp.toPx()))
+                drawLine(Color(0xFF3B404E), Offset(cx + 10.dp.toPx(), cy + 4.dp.toPx()), Offset(cx + bayRxDp.dp.toPx() * 0.62f, cy + bayRyDp.dp.toPx() * 0.56f), 5.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(Color(0xFF4BA3FF).copy(alpha = 0.7f), 2.8.dp.toPx(), Offset(cx + bayRxDp.dp.toPx() * 0.34f, cy + bayRyDp.dp.toPx() * 0.28f))
+                drawOval(Color(0xFF383C46), Offset(cx - 14.dp.toPx(), cy - 7.dp.toPx()), Size(28.dp.toPx(), 14.dp.toPx()))
+                drawOval(Color(0xFFB5BCC9), Offset(cx - 6.dp.toPx(), cy - 3.5.dp.toPx()), Size(12.dp.toPx(), 7.dp.toPx()))
+                drawPhotoLid(photo, lid, left, top, s, frame.lidOpen, overBay = false)
+                if (frame.insertDepth > 0.05f) {
+                    val rx = bayRxDp.dp.toPx() * (1.06f - frame.insertDepth * 0.14f)
+                    val ry = bayRyDp.dp.toPx() * (1.06f - frame.insertDepth * 0.14f)
+                    val a = 0.14f + frame.insertDepth * 0.24f
+                    drawOval(
+                        brush = Brush.radialGradient(0f to Color.Black.copy(alpha = a), 1f to Color.Transparent, center = Offset(cx, cy + 3.dp.toPx()), radius = rx.coerceAtLeast(1f)),
+                        topLeft = Offset(cx - rx, cy - ry + 3.dp.toPx()),
+                        size = Size(rx * 2f, ry * 2f),
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .size(discSizeDp.dp)
+                .offset(x = bayDxDp.dp, y = yDp.dp)
+                .graphicsLayer {
+                    scaleX = 0.98f
+                    scaleY = 0.98f * foreshortenY
+                    alpha = discAlpha
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Physical3dStageCanvas(
+                subject = PhysicalViewerSubject.GAME_MEDIA,
+                spec = spec,
+                textures = textures,
+                boxAspect = 1.0f,
+                yawDeg = 0f,
+                pitchDeg = 0f,
+                floorShadow = false,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { rotationZ = frame.discSpinDeg },
+            )
+        }
+
+        Canvas(Modifier.fillMaxSize()) {
+            val left = (size.width - consoleW.dp.toPx()) * 0.5f
+            val top = consoleTopY.dp.toPx()
+            val s = consoleW.dp.toPx() / 720f
+            val cx = left + bayCxPx * s
+            val cy = top + bayCyPx * s
+            if (frame.insertDepth > 0.86f && frame.lidOpen > 0.35f) {
+                val hub = ((frame.insertDepth - 0.86f) / 0.14f).coerceIn(0f, 1f) * discAlpha
+                drawOval(Color(0xFF1E2128).copy(alpha = 0.92f * hub), Offset(cx - 8.dp.toPx(), cy - 5.dp.toPx()), Size(16.dp.toPx(), 10.dp.toPx()))
+                drawOval(Color(0xFFD5DCE6).copy(alpha = 0.95f * hub), Offset(cx - 5.dp.toPx(), cy - 3.dp.toPx()), Size(10.dp.toPx(), 6.dp.toPx()))
+            }
+            if (wellShown) drawPhotoLid(photo, lid, left, top, s, frame.lidOpen, overBay = true)
+            drawPhotoLedBloom(Offset(left + lid.led.x * s, top + lid.led.y * s), hwSpec.ledColor, frame.ledGlow, 3.5.dp.toPx(), 20.dp.toPx())
+        }
+    }
+}
+
+/** The fat PS2 from its photo: the tray slides out of the real front, takes the disc, and pulls it in. */
+@Composable
+private fun PhotoPs2TrayStage(
+    spec: PhysicalMediaSpec,
+    hwSpec: ConsoleHardwareSpec,
+    textures: ResolvedPhysicalTextures,
+    frame: ConsoleInsertionFrame,
+    modifier: Modifier = Modifier,
+) {
+    val photo = rememberConsolePhoto(R.drawable.console_ps2)
+    if (photo == null) {
+        Ps2SlideTrayInsertionStage(spec, hwSpec, textures, frame, modifier)
+        return
+    }
+    val consoleW = 330f
+    val k = consoleW / 720f
+    val consoleH = 406f * k
+    val consoleTopY = 150f
+    // The tray's mouth along the front (photo px) and the way it slides out (toward the viewer).
+    val a = Offset(286f, 250f)
+    val b = Offset(548f, 318f)
+    val outDir = Offset(-118f, 96f)
+    val out = frame.trayOut.coerceIn(0f, 1f)
+    val trayCenterPx = Offset((a.x + b.x) / 2f + outDir.x * out * 0.55f, (a.y + b.y) / 2f + outDir.y * out * 0.55f)
+    val discSizeDp = 150f
+    val seatedTopY = consoleTopY + trayCenterPx.y * k - discSizeDp * 0.48f
+    val yDp = -30f + (seatedTopY + 30f) * frame.insertDepth
+    val xDp = (trayCenterPx.x - 360f) * k
+    val foreshortenY = (0.80f - frame.insertDepth * 0.38f).coerceIn(0.42f, 0.88f)
+    val discAlpha = (out * 1.4f).coerceIn(0f, 1f)
+
+    // Everything on the tray is cut off along the mouth, so it vanishes into the console.
+    fun DrawScope.frontOfMouth(): Path {
+        val left = (size.width - consoleW.dp.toPx()) * 0.5f
+        val top = consoleTopY.dp.toPx()
+        val s = consoleW.dp.toPx() / 720f
+        fun p(o: Offset) = Offset(left + o.x * s, top + o.y * s)
+        val pa = p(a)
+        val pb = p(b)
+        val far = Offset(outDir.x * 6f * s, outDir.y * 6f * s)
+        val along = Offset((pb.x - pa.x) * 2f, (pb.y - pa.y) * 2f)
+        return Path().apply {
+            moveTo(pa.x - along.x, pa.y - along.y)
+            lineTo(pb.x + along.x, pb.y + along.y)
+            lineTo(pb.x + along.x + far.x, pb.y + along.y + far.y)
+            lineTo(pa.x - along.x + far.x, pa.y - along.y + far.y)
+            close()
+        }
+    }
+
+    Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
+        Canvas(Modifier.fillMaxSize()) {
+            val left = (size.width - consoleW.dp.toPx()) * 0.5f
+            val top = consoleTopY.dp.toPx()
+            val s = consoleW.dp.toPx() / 720f
+            drawConsoleShadow(size.width * 0.5f, top + consoleH.dp.toPx() + 2.dp.toPx(), consoleW.dp.toPx() * 1.02f, 26.dp.toPx())
+            drawPhotoCentered(photo, left, top, consoleW.dp.toPx(), consoleH.dp.toPx())
+            if (out > 0.01f) {
+                fun p(o: Offset) = Offset(left + o.x * s, top + o.y * s)
+                val d = Offset(outDir.x * out, outDir.y * out)
+                val pa = p(a)
+                val pb = p(b)
+                val pc = p(b + d)
+                val pd = p(a + d)
+                clipPath(frontOfMouth()) {
+                    val tray = Path().apply { moveTo(pa.x, pa.y); lineTo(pb.x, pb.y); lineTo(pc.x, pc.y); lineTo(pd.x, pd.y); close() }
+                    drawPath(tray, Brush.linearGradient(0f to Color(0xFF111216), 1f to Color(0xFF2A2C33), start = pa, end = pd))
+                    drawPath(tray, Color.White.copy(alpha = 0.14f), style = Stroke(1.dp.toPx()))
+                    // Disc recess on the tray.
+                    val cc = p(trayCenterPx)
+                    val rx = discSizeDp.dp.toPx() * 0.40f
+                    drawOval(Color(0xFF0B0C10), Offset(cc.x - rx, cc.y - rx * 0.44f), Size(rx * 2f, rx * 0.88f))
+                    drawOval(Color.White.copy(alpha = 0.10f), Offset(cc.x - rx, cc.y - rx * 0.44f), Size(rx * 2f, rx * 0.88f), style = Stroke(1.dp.toPx()))
+                    // Tray front lip.
+                    drawLine(Color(0xFF34363E), pd, pc, 7.dp.toPx() * out.coerceAtLeast(0.3f), cap = StrokeCap.Round)
+                    drawLine(Color.White.copy(alpha = 0.2f), pd, pc, 1.dp.toPx())
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithContent { if (frame.seated) clipPath(frontOfMouth()) { this@drawWithContent.drawContent() } else drawContent() },
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(discSizeDp.dp)
+                    .offset(x = xDp.dp, y = yDp.dp)
+                    .graphicsLayer {
+                        scaleX = 0.94f
+                        scaleY = 0.94f * foreshortenY
+                        alpha = discAlpha
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Physical3dStageCanvas(
+                    subject = PhysicalViewerSubject.GAME_MEDIA,
+                    spec = spec,
+                    textures = textures,
+                    boxAspect = 1.0f,
+                    yawDeg = 0f,
+                    pitchDeg = 0f,
+                    floorShadow = false,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { rotationZ = frame.discSpinDeg },
+                )
+            }
+        }
+
+        Canvas(Modifier.fillMaxSize()) {
+            val left = (size.width - consoleW.dp.toPx()) * 0.5f
+            val top = consoleTopY.dp.toPx()
+            val s = consoleW.dp.toPx() / 720f
+            // Power light beside the reset button.
+            drawPhotoLedBloom(Offset(left + 536f * s, top + 312f * s), Color(0xFF2EE86C), frame.ledGlow, 3.dp.toPx(), 18.dp.toPx())
+        }
     }
 }

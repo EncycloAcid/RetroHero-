@@ -35,6 +35,10 @@ internal fun consolePhotoRes(console: String): Int? = when (console) {
     "psx" -> R.drawable.console_ps1_body
     "psp" -> R.drawable.console_psp_body
     "gc" -> R.drawable.console_gc_body
+    "ps2" -> R.drawable.console_ps2
+    "saturn" -> R.drawable.console_saturn
+    "segacd" -> R.drawable.console_segacd
+    "dc" -> R.drawable.console_dc
     else -> null
 }
 
