@@ -1569,16 +1569,28 @@ private fun GameBoyGbaPhotoRearSlotStage(
     }
     val photo = rememberConsolePhoto(resId)
 
-    val consoleW = if (isGba) 334f else 308f
-    val consoleH = if (isGba) consoleW * (431f / 720f) else consoleW * (469f / 720f)
+    // GBC: 3D render of the real back (720x717), seen from above-behind. The cart slides down the
+    // recessed channel and disappears under the back-shell lip at 40% of the image height; the slot
+    // opening spans 74% of the image width.
+    val isGbc = id == "gbc"
+    val consoleW = when { isGba -> 334f; isGbc -> 200f; else -> 308f }
+    val consoleH = when {
+        isGba -> consoleW * (431f / 720f)
+        isGbc -> consoleW * (717f / 720f)
+        else -> consoleW * (469f / 720f)
+    }
     val consoleTopY = 142f
-    val slotLipFrac = if (isGba) 0.275f else 0.295f
+    val slotLipFrac = when { isGba -> 0.275f; isGbc -> 0.40f; else -> 0.295f }
     val slotLipY = consoleTopY + consoleH * slotLipFrac
 
-    val cartW = if (isGba) 152f else 172f
-    val cartH = if (isGba) 104f else 160f
+    val cartW = when { isGba -> 152f; isGbc -> 230f; else -> 172f }
+    val cartH = when { isGba -> 104f; isGbc -> 214f; else -> 160f }
     val startY = 8f
-    val endY = if (isGba) slotLipY - cartH * 0.44f else slotLipY - cartH * 0.56f
+    val endY = when {
+        isGba -> slotLipY - cartH * 0.44f
+        isGbc -> slotLipY - cartH * 0.55f
+        else -> slotLipY - cartH * 0.56f
+    }
     val yDp = startY + (endY - startY) * frame.insertDepth
 
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
@@ -1629,12 +1641,15 @@ private fun GameBoyGbaPhotoRearSlotStage(
                 clipRect(top = clipY) {
                     drawPhotoCentered(photo, left, top, cw, ch)
                 }
-                val ledPt = if (isGba) {
-                    Offset(left + cw * 0.87f, top + ch * 0.22f)
-                } else {
-                    Offset(left + cw * 0.145f, top + ch * 0.72f)
+                // The GBC power LED is on the front face, so the rear view has none to light.
+                if (!isGbc) {
+                    val ledPt = if (isGba) {
+                        Offset(left + cw * 0.87f, top + ch * 0.22f)
+                    } else {
+                        Offset(left + cw * 0.145f, top + ch * 0.72f)
+                    }
+                    drawPhotoLedBloom(ledPt, hwSpec.ledColor, frame.ledGlow, 3.4.dp.toPx(), 18.dp.toPx())
                 }
-                drawPhotoLedBloom(ledPt, hwSpec.ledColor, frame.ledGlow, 3.4.dp.toPx(), 18.dp.toPx())
             } else if (isGba) {
                 drawGbaConsoleFront(hwSpec, frame)
             } else {

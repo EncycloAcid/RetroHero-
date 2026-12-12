@@ -59,7 +59,7 @@ class PhotoStageFilmstripTest {
 
     @Test
     fun filmstrip() {
-        val ids = listOf("ps2", "saturn", "segacd", "dc")
+        val ids = System.getenv("FILM_IDS")?.split(",") ?: listOf("ps2", "saturn", "segacd", "dc")
         val steps = listOf(0.12f, 0.24f, 0.36f, 0.55f, 1.0f)
         compose.setContent {
             RetroHeroTheme {
@@ -82,6 +82,6 @@ class PhotoStageFilmstripTest {
         compose.waitForIdle()
         val out = File("build/screenshots").apply { mkdirs() }
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(out, "disc_filmstrip.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+        File(out, System.getenv("FILM_OUT") ?: "disc_filmstrip.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 }

@@ -63,3 +63,29 @@ outline, the 24.2 cm body depth and the button proportions all agree on one came
 up). The render is made at the unsquashed size, scaled to the app image's width and squashed
 back by 0.8. `TOPLIT` (0..1) moves light from the front softboxes overhead and `WORLD` sets the
 environment strength; the SNES defaults to `TOPLIT=0.7 WORLD=0.2` to match that photo's top light.
+
+## Downloaded models (`sfmodel.py`)
+
+Some consoles are rendered from existing 3D models instead of being built here. `sfmodel.py`
+loads a glTF through the same lighting and camera kit. Extra switches:
+
+- `GLTF=<path>` the model; `UNIT=<n>` scales metres to kit units (100 = cm).
+- `HIDE=a,b` hides meshes whose names contain these strings.
+- `RECOLOR=mat:#hex[:rough],...` replaces a material's base colour (texture unlinked).
+- `ADDBOX=x0:x1:y0:y1:z0:z1:#hex,...` adds boxes in the model's own coordinates (slot cavities etc).
+
+### Game Boy Color (in the app)
+
+Model: "Game boy color" by movartD on Sketchfab
+(https://sketchfab.com/3d-models/4c1e8354ac6d486da09a9030d0cd2dd4), licence CC BY 4.0.
+Recoloured to the Grape shell, the cartridge hidden, and a dark cavity box plus a gold connector
+added below the back-shell ledge so the slot reads as open:
+
+    GLTF=gbc/scene.gltf UNIT=100 LENS=25 NOFLOOR=1 HIDE=default.001 \
+    ADDBOX="-0.0445:0.0445:-0.0534:-0.0376:0.0256:0.0565:#0A0A0C,-0.04:0.04:-0.049:-0.042:0.0256:0.031:#B08A3A" \
+    RECOLOR=Cheap_Toy_Plastic:#8A2BE2,Cheap_Toy_Plastic.003:#8A2BE2,Cheap_Toy_Plastic.004:#8A2BE2,Cheap_Toy_Plastic.001:#8A2BE2 \
+    TARGET=0,0,10 S=48 RX=1440 RY=1200 CAM=180,58,70 FIT=<zero mask 1200x1440> OUT=gbc.png python sfmodel.py
+    # crop to the alpha bbox -> 720 wide -> res/drawable-nodpi/console_gbc.webp (720x717)
+
+The slot lip (where the cart disappears) is at 40% of the image height and the opening spans
+13%..87% of its width; `GameBoyGbaPhotoRearSlotStage` uses those numbers.
