@@ -97,7 +97,7 @@ def studio(sc, target=(0, 0, 3), cam_dist=62, cam_elev=28, cam_az=-32, lens=85, 
     # World: soft grey studio.
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
     w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.55, 0.56, 0.58, 1)
-    w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.6
+    w.node_tree.nodes['Background'].inputs['Strength'].default_value = float(os.environ.get('WORLD', '0.6'))
     # Camera.
     az, el = math.radians(cam_az), math.radians(cam_elev)
     t = Vector(target)
@@ -113,10 +113,11 @@ def studio(sc, target=(0, 0, 3), cam_dist=62, cam_elev=28, cam_az=-32, lens=85, 
         l.data.size = size; l.data.energy = power; l.data.color = color
         dd = t - Vector(loc); l.rotation_euler = dd.to_track_quat('-Z', 'Y').to_euler()
         return l
-    area('key', (-30, -30, 45), 40, 16000)
-    area('fill', (40, -25, 18), 40, 9000)
+    tl = float(os.environ.get('TOPLIT', '0'))      # 0..1: move light from the front softboxes to overhead
+    area('key', (-30, -30, 45), 40, 16000 * max(0.0, 1 - tl))
+    area('fill', (40, -25, 18), 40, 9000 * max(0.0, 1 - tl))
     area('rim', (10, 40, 35), 30, 9000)
-    area('top', (0, 0, 60), 50, 9000)
+    area('top', (0, 0, 60), 50, 9000 * (1 + 2.0 * tl))
     if os.environ.get('FRONT'): area('front', (-15, -70, 22), 50, float(os.environ['FRONT']))
     # Floor shadow catcher.
     bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, 0))

@@ -33,6 +33,7 @@ compared side by side.
 |---|---|---|
 | NES | NES-Console-Set (front-left) | `CAM=27.6,29.5,179.2` |
 | Game Boy | Game-Boy-Original | `TILT=0 CAM=4,9,100` |
+| SNES (PAL / Super Famicom) | app's console_snes.webp, unsquashed x1/0.8 | `CAM=0,32,63` (mask `mask_snes_80.npy`) |
 | PS2 | Sony-PlayStation-2-30001-Console-FL | `SWEEP=2.5 CAM=25.3746,31.5404,-0.2305,255.6374,232.2674,1.3690,-3.4215,6.0456` |
 
 Example: `S=48 RX=1280 RY=771 FIT=mask_ps2.npy CAM=... OUT=ps2.png python ps2.py`.
@@ -55,3 +56,10 @@ so the tray coordinates in `PhotoPs2TrayStage` stay valid. Render at 2x and crop
     # crop (172,144,2402,1406) -> resize 720x406 -> webp
 
 It is not wired in yet; the app still uses the photo.
+
+`app/console_snes.webp` is the SNES render matched to the app's `console_snes.webp`. That image's
+source photo is unknown and looks squashed vertically (about x0.8): with that factor undone, the
+outline, the 24.2 cm body depth and the button proportions all agree on one camera (31-32 deg
+up). The render is made at the unsquashed size, scaled to the app image's width and squashed
+back by 0.8. `TOPLIT` (0..1) moves light from the front softboxes overhead and `WORLD` sets the
+environment strength; the SNES defaults to `TOPLIT=0.7 WORLD=0.2` to match that photo's top light.
