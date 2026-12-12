@@ -3109,6 +3109,228 @@ internal fun buildProceduralBackBitmap(
     return bmp
 }
 
+/** Where a system's printed band sits on its cartridge sticker. */
+private enum class BandEdge { TOP, BOTTOM, NONE }
+
+/**
+ * The cartridge sticker, laid out like the real one for each system: the game's art filling the
+ * sticker, plus the band, logo lettering and colours that system's labels carry.
+ */
+private fun drawSystemCartLabel(
+    c: AndroidCanvas,
+    spec: PhysicalMediaSpec,
+    title: String,
+    art: Bitmap,
+    rect: RectF,
+    bmpPaint: Paint,
+) {
+    val id = spec.systemId.lowercase(Locale.US)
+    val kind = spec.mediaKind
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val radius = 8f
+    val (edge, bandFrac) = when {
+        id == "snes" -> BandEdge.TOP to 0.15f
+        id == "gb" || id == "gbc" -> BandEdge.TOP to 0.17f
+        id == "gba" -> BandEdge.TOP to 0.15f
+        id == "genesis" || id == "32x" -> BandEdge.TOP to 0.15f
+        id == "gg" -> BandEdge.TOP to 0.15f
+        id == "neogeo" -> BandEdge.TOP to 0.12f
+        id == "jaguar" -> BandEdge.TOP to 0.15f
+        id == "lynx" || id == "ngp" || id == "ws" -> BandEdge.TOP to 0.15f
+        id == "nes" -> BandEdge.BOTTOM to 0.15f
+        id == "vb" -> BandEdge.BOTTOM to 0.15f
+        kind == PhysicalMediaKind.CART_ATARI -> BandEdge.BOTTOM to 0.22f
+        else -> BandEdge.NONE to 0f
+    }
+    val bandH = rect.height() * bandFrac
+    val band = when (edge) {
+        BandEdge.TOP -> RectF(rect.left, rect.top, rect.right, rect.top + bandH)
+        BandEdge.BOTTOM -> RectF(rect.left, rect.bottom - bandH, rect.right, rect.bottom)
+        BandEdge.NONE -> null
+    }
+    // Master System labels sit inside a white frame ruled with a black grid.
+    val smsFrame = id == "sms" || id == "sg1000"
+    val artRect = when {
+        smsFrame -> RectF(rect.left + rect.width() * 0.07f, rect.top + rect.height() * 0.17f, rect.right - rect.width() * 0.07f, rect.bottom - rect.height() * 0.07f)
+        edge == BandEdge.TOP -> RectF(rect.left, rect.top + bandH, rect.right, rect.bottom)
+        edge == BandEdge.BOTTOM -> RectF(rect.left, rect.top, rect.right, rect.bottom - bandH)
+        else -> RectF(rect)
+    }
+
+    c.save()
+    c.clipPath(AndroidPath().apply { addRoundRect(rect, radius, radius, AndroidPath.Direction.CW) })
+
+    if (smsFrame) {
+        p.color = AndroidColor.rgb(246, 246, 242)
+        c.drawRect(rect, p)
+        p.color = AndroidColor.rgb(24, 24, 24)
+        p.strokeWidth = 2f
+        val step = rect.width() / 14f
+        var gx = rect.left
+        while (gx <= rect.right) { c.drawLine(gx, rect.top, gx, rect.bottom, p); gx += step }
+        var gy = rect.top
+        while (gy <= rect.bottom) { c.drawLine(rect.left, gy, rect.right, gy, p); gy += step }
+    }
+
+    // The art, centre-cropped to fill its area.
+    val scale = max(artRect.width() / art.width.toFloat(), artRect.height() / art.height.toFloat())
+    val sw = art.width * scale
+    val sh = art.height * scale
+    c.save()
+    c.clipRect(artRect)
+    c.drawBitmap(art, null, RectF(artRect.centerX() - sw / 2f, artRect.centerY() - sh / 2f, artRect.centerX() + sw / 2f, artRect.centerY() + sh / 2f), bmpPaint)
+    c.restore()
+
+    fun text(size: Float, color: Int, italic: Boolean = false, bold: Boolean = true, serif: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        typeface = Typeface.create(
+            if (serif) Typeface.SERIF else Typeface.SANS_SERIF,
+            when { bold && italic -> Typeface.BOLD_ITALIC; bold -> Typeface.BOLD; italic -> Typeface.ITALIC; else -> Typeface.NORMAL },
+        )
+        textSize = size
+    }
+    val padX = rect.width() * 0.05f
+    // Shrinks lettering that would run past the sticker's edge.
+    val canvasDrawText: (String, Float, Float, TextPaint) -> Unit = { t, x, y, tp ->
+        val room = rect.right - padX - x
+        val w = tp.measureText(t)
+        if (w > room && room > 0f) tp.textSize *= room / w
+        c.drawText(t, x, y, tp)
+    }
+    fun baseline(tp: TextPaint, r: RectF) = r.centerY() - (tp.fontMetrics.ascent + tp.fontMetrics.descent) / 2f
+
+    if (band != null) {
+        val th = band.height()
+        when {
+            id == "nes" -> {
+                p.color = AndroidColor.rgb(14, 14, 14); c.drawRect(band, p)
+                p.color = AndroidColor.rgb(214, 32, 40); c.drawRect(band.left, band.top, band.right, band.top + th * 0.12f, p)
+                val tp = text(th * 0.34f, AndroidColor.WHITE)
+                canvasDrawText("NINTENDO ENTERTAINMENT SYSTEM", band.left + padX, baseline(tp, band) + th * 0.04f, tp)
+            }
+            id == "snes" -> {
+                p.shader = LinearGradient(0f, band.top, 0f, band.bottom, AndroidColor.rgb(232, 232, 238), AndroidColor.rgb(176, 176, 186), Shader.TileMode.CLAMP)
+                c.drawRect(band, p); p.shader = null
+                val dotR = th * 0.17f
+                listOf(AndroidColor.rgb(212, 38, 47), AndroidColor.rgb(240, 191, 26), AndroidColor.rgb(31, 156, 80), AndroidColor.rgb(44, 82, 214)).forEachIndexed { i, col ->
+                    p.color = col
+                    c.drawCircle(band.left + padX + dotR + i * dotR * 2.4f, band.centerY(), dotR, p)
+                }
+                val tp = text(th * 0.40f, AndroidColor.rgb(52, 52, 64), italic = true)
+                canvasDrawText("SUPER NINTENDO", band.left + padX + dotR * 10.5f, baseline(tp, band), tp)
+            }
+            id == "gb" || id == "gbc" -> {
+                p.color = AndroidColor.rgb(244, 244, 240); c.drawRect(band, p)
+                val tp = text(th * 0.46f, AndroidColor.rgb(37, 49, 124), italic = true)
+                var x = band.left + padX
+                canvasDrawText("GAME BOY", x, baseline(tp, band), tp)
+                if (id == "gbc") {
+                    x += tp.measureText("GAME BOY ")
+                    val colours = intArrayOf(AndroidColor.rgb(214, 42, 42), AndroidColor.rgb(122, 45, 189), AndroidColor.rgb(28, 140, 59), AndroidColor.rgb(240, 179, 26), AndroidColor.rgb(34, 87, 199))
+                    "COLOR".forEachIndexed { i, ch ->
+                        val cp = text(th * 0.46f, colours[i], italic = true)
+                        canvasDrawText(ch.toString(), x, baseline(cp, band), cp)
+                        x += cp.measureText(ch.toString())
+                    }
+                }
+            }
+            id == "gba" -> {
+                p.color = AndroidColor.rgb(18, 18, 26); c.drawRect(band, p)
+                val tp = text(th * 0.40f, AndroidColor.WHITE, italic = true)
+                canvasDrawText("GAME BOY ADVANCE", band.left + padX, baseline(tp, band) - th * 0.06f, tp)
+                p.color = AndroidColor.rgb(63, 100, 224)
+                c.drawRect(band.left + padX, band.bottom - th * 0.2f, band.left + padX + tp.measureText("GAME BOY ADVANCE"), band.bottom - th * 0.12f, p)
+            }
+            id == "genesis" || id == "32x" -> {
+                p.color = AndroidColor.rgb(10, 10, 10); c.drawRect(band, p)
+                p.color = AndroidColor.argb(150, 179, 20, 28); p.strokeWidth = 1.5f
+                val step = th / 3f
+                var gx = band.left
+                while (gx < band.right) { c.drawLine(gx, band.top, gx, band.bottom, p); gx += step }
+                var gy = band.top
+                while (gy < band.bottom) { c.drawLine(band.left, gy, band.right, gy, p); gy += step }
+                val tp = text(th * 0.50f, AndroidColor.rgb(229, 35, 43))
+                val word = if (id == "32x") "GENESIS 32X" else "GENESIS"
+                p.color = AndroidColor.rgb(10, 10, 10)
+                c.drawRect(band.left + padX * 0.6f, band.top + th * 0.15f, band.left + padX * 1.4f + tp.measureText(word), band.bottom - th * 0.15f, p)
+                canvasDrawText(word, band.left + padX, baseline(tp, band), tp)
+            }
+            id == "gg" -> {
+                p.shader = LinearGradient(band.left, 0f, band.right, 0f, AndroidColor.rgb(12, 12, 16), AndroidColor.rgb(40, 70, 184), Shader.TileMode.CLAMP)
+                c.drawRect(band, p); p.shader = null
+                val tp = text(th * 0.46f, AndroidColor.WHITE)
+                canvasDrawText("GAME GEAR", band.left + padX, baseline(tp, band), tp)
+            }
+            id == "neogeo" -> {
+                p.color = AndroidColor.rgb(12, 12, 14); c.drawRect(band, p)
+                val tp = text(th * 0.56f, AndroidColor.rgb(212, 175, 55), italic = true)
+                canvasDrawText("NEO·GEO", band.left + padX, baseline(tp, band), tp)
+                val sub = text(th * 0.30f, AndroidColor.rgb(212, 175, 55))
+                canvasDrawText("MAX 330 MEGA", band.right - padX - sub.measureText("MAX 330 MEGA"), baseline(sub, band), sub)
+            }
+            id == "jaguar" -> {
+                p.color = AndroidColor.rgb(10, 10, 10); c.drawRect(band, p)
+                val tp = text(th * 0.52f, AndroidColor.rgb(206, 22, 30), italic = true)
+                canvasDrawText("JAGUAR", band.left + padX, baseline(tp, band), tp)
+                val sub = text(th * 0.28f, AndroidColor.WHITE)
+                canvasDrawText("64-BIT", band.right - padX - sub.measureText("64-BIT"), baseline(sub, band), sub)
+            }
+            id == "vb" -> {
+                p.color = AndroidColor.rgb(10, 10, 10); c.drawRect(band, p)
+                val tp = text(th * 0.44f, AndroidColor.rgb(214, 20, 20), italic = true)
+                canvasDrawText("VIRTUAL BOY", band.left + padX, baseline(tp, band), tp)
+            }
+            id == "ws" -> {
+                p.color = AndroidColor.rgb(246, 246, 244); c.drawRect(band, p)
+                val tp = text(th * 0.46f, AndroidColor.rgb(20, 20, 24), italic = true)
+                canvasDrawText("WonderSwan", band.left + padX, baseline(tp, band), tp)
+            }
+            id == "ngp" -> {
+                p.color = AndroidColor.rgb(14, 14, 18); c.drawRect(band, p)
+                val tp = text(th * 0.40f, AndroidColor.WHITE)
+                canvasDrawText("NEOGEO POCKET", band.left + padX, baseline(tp, band), tp)
+            }
+            id == "lynx" -> {
+                p.color = AndroidColor.rgb(14, 14, 18); c.drawRect(band, p)
+                val tp = text(th * 0.46f, AndroidColor.rgb(242, 140, 40))
+                canvasDrawText("LYNX", band.left + padX, baseline(tp, band), tp)
+            }
+            kind == PhysicalMediaKind.CART_ATARI -> {
+                // Classic Atari-style label: the game's name in big letters on a black band.
+                p.color = AndroidColor.rgb(12, 12, 12); c.drawRect(band, p)
+                val tp = text(th * 0.36f, AndroidColor.WHITE)
+                val name = TextUtils.ellipsize(title.uppercase(Locale.US), tp, band.width() - padX * 2, TextUtils.TruncateAt.END).toString()
+                canvasDrawText(name, band.left + padX, baseline(tp, band) - th * 0.12f, tp)
+                val sub = text(th * 0.18f, AndroidColor.rgb(200, 200, 200))
+                val maker = when (id) { "coleco" -> "COLECOVISION"; "intellivision" -> "INTELLIVISION"; "atari7800" -> "ATARI 7800"; "atari5200" -> "ATARI 5200"; else -> "ATARI 2600" }
+                canvasDrawText(maker, band.left + padX, band.bottom - th * 0.16f, sub)
+            }
+        }
+    }
+    if (smsFrame) {
+        val head = RectF(rect.left, rect.top, rect.right, rect.top + rect.height() * 0.15f)
+        val tp = text(head.height() * 0.46f, AndroidColor.rgb(212, 32, 42))
+        p.color = AndroidColor.rgb(246, 246, 242)
+        c.drawRect(head.left + padX * 0.6f, head.top + head.height() * 0.15f, head.left + padX * 1.4f + tp.measureText("MASTER SYSTEM"), head.bottom - head.height() * 0.1f, p)
+        canvasDrawText("MASTER SYSTEM", head.left + padX, baseline(tp, head), tp)
+    }
+    // N64 labels carry the logo as a badge in the corner rather than a band.
+    if (id == "n64") {
+        val bh = rect.height() * 0.13f
+        val tp = text(bh * 0.5f, AndroidColor.WHITE)
+        val bw = tp.measureText("NINTENDO 64") + bh * 0.6f
+        val badge = RectF(rect.left + padX * 0.6f, rect.bottom - bh - padX * 0.6f, rect.left + padX * 0.6f + bw, rect.bottom - padX * 0.6f)
+        p.color = AndroidColor.argb(220, 12, 12, 16)
+        c.drawRoundRect(badge, bh * 0.25f, bh * 0.25f, p)
+        canvasDrawText("NINTENDO 64", badge.left + bh * 0.3f, baseline(tp, badge), tp)
+    }
+    c.restore()
+
+    // Printed-sticker edge: a hair of white paper showing at the trim, and a soft shadow.
+    val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = AndroidColor.argb(110, 255, 255, 255) }
+    c.drawRoundRect(rect, radius, radius, edgePaint)
+}
+
 private fun drawFramedBackScreenshot(
     c: AndroidCanvas,
     bmp: Bitmap,
@@ -3931,7 +4153,11 @@ internal fun buildProceduralCartFrontBitmap(
         RectF(labelRect.left - 5f, labelRect.top - 3f, labelRect.right + 5f, labelRect.bottom + 5f),
         16f, 16f, p,
     )
-    drawFramedBackScreenshot(c, coverBmp, labelRect, spec.spineHeaderColor.toArgb(), p, bmpPaint)
+    if (id == "3ds" || id == "nds" || id == "switch") {
+        drawFramedBackScreenshot(c, coverBmp, labelRect, spec.spineHeaderColor.toArgb(), p, bmpPaint)
+    } else {
+        drawSystemCartLabel(c, spec, game.title, coverBmp, labelRect, bmpPaint)
+    }
 
     // Authentic console sticker branding band along bottom/top edge of DS, 3DS & Switch Game Cards!
     if (id == "3ds" || id == "nds" || id == "switch") {
