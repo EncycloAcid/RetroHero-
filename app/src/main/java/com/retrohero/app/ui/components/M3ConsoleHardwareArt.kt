@@ -1876,9 +1876,38 @@ private fun DrawScope.drawSaturnConsoleBack(hwSpec: ConsoleHardwareSpec, frame: 
         close()
     }
     drawPath(topDeck, brush = Brush.verticalGradient(0f to tone(hwSpec.bodyTop), 1f to tone(hwSpec.bodyMid), startY = topY, endY = frontEdgeY))
-    // Sculpted side wing steps (classic Saturn ridge)
-    drawLine(Color.White.copy(alpha = 0.16f), Offset(deckL + 42.dp.toPx(), topY + 4.dp.toPx()), Offset(deckL + 30.dp.toPx(), frontEdgeY - 4.dp.toPx()), 2.dp.toPx())
-    drawLine(Color.White.copy(alpha = 0.16f), Offset(deckR - 42.dp.toPx(), topY + 4.dp.toPx()), Offset(deckR - 30.dp.toPx(), frontEdgeY - 4.dp.toPx()), 2.dp.toPx())
+    drawPath(topDeck, brush = Brush.linearGradient(0f to Color.White.copy(alpha = 0f), 0.4f to Color.White.copy(alpha = 0.07f), 0.55f to Color.White.copy(alpha = 0f), start = Offset(deckL, topY), end = Offset(deckR, frontEdgeY)))
+    drawPath(topDeck, color = Color.White.copy(alpha = 0.12f), style = Stroke(1.dp.toPx()))
+    val segaCd = hwSpec.systemId == "segacd"
+    if (segaCd) {
+        // Sega CD (model 2): ribbed vent panels either side of the lid, and a squarer top.
+        for (side in listOf(-1f, 1f)) {
+            for (r in 0..7) {
+                val t = r / 7f
+                val y = topY + 8.dp.toPx() + t * (frontEdgeY - topY - 20.dp.toPx())
+                val edge = if (side < 0) deckL + 22.dp.toPx() * (1f - t) + 12.dp.toPx() else deckR - 22.dp.toPx() * (1f - t) - 12.dp.toPx()
+                drawLine(tone(Color(0xFF0B0C10)), Offset(edge, y), Offset(edge - side * 34.dp.toPx(), y), 2.4.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = 0.07f), Offset(edge, y + 2.dp.toPx()), Offset(edge - side * 34.dp.toPx(), y + 2.dp.toPx()), 1.dp.toPx())
+            }
+        }
+    } else {
+        // Saturn: the raised wings either side, and the cartridge slot behind the lid.
+        for (side in listOf(-1f, 1f)) {
+            val outer = if (side < 0) deckL else deckR
+            val wing = Path().apply {
+                moveTo(outer - side * 22.dp.toPx(), topY)
+                lineTo(outer - side * 52.dp.toPx(), topY)
+                lineTo(outer - side * 38.dp.toPx(), frontEdgeY)
+                lineTo(outer, frontEdgeY)
+                close()
+            }
+            drawPath(wing, brush = Brush.verticalGradient(0f to tone(hwSpec.bodyTop).copy(alpha = 0.9f), 1f to tone(hwSpec.bodyMid), startY = topY, endY = frontEdgeY))
+            drawLine(Color.White.copy(alpha = 0.18f), Offset(outer - side * 52.dp.toPx(), topY + 2.dp.toPx()), Offset(outer - side * 38.dp.toPx(), frontEdgeY - 2.dp.toPx()), 1.6.dp.toPx())
+        }
+        val slotW = deckW * 0.42f
+        drawRoundRect(tone(Color(0xFF0A0B0F)), Offset(cx - slotW / 2f, topY + 4.dp.toPx()), Size(slotW, 7.dp.toPx()), CornerRadius(2.dp.toPx()))
+        drawLine(Color.White.copy(alpha = 0.18f), Offset(cx - slotW / 2f + 3.dp.toPx(), topY + 12.dp.toPx()), Offset(cx + slotW / 2f - 3.dp.toPx(), topY + 12.dp.toPx()), 1.dp.toPx())
+    }
 
     // Oval POWER & RESET buttons on front-left + OPEN on front-right with crisp labels
     drawOval(tone(Color(0xFF565C6B)), Offset(deckL + 18.dp.toPx(), frontEdgeY - 24.dp.toPx()), Size(28.dp.toPx(), 14.dp.toPx()))
@@ -1923,7 +1952,8 @@ private fun DrawScope.drawSaturnConsoleFront(hwSpec: ConsoleHardwareSpec, frame:
     val ry = rx * 0.50f
 
     drawClosingCircularLid(cx, bayCy, rx, ry, frame.lidOpen, tone(hwSpec.bodyTop), tone(hwSpec.bodyMid)) { center, _, closed ->
-        drawOval(hwSpec.accentColor.copy(alpha = 0.65f * closed), Offset(center.x - 24.dp.toPx(), center.y - 10.dp.toPx()), Size(48.dp.toPx(), 20.dp.toPx()), style = Stroke(1.8.dp.toPx()))
+        val ring = if (hwSpec.systemId == "segacd") Color(0xFFE0242C) else hwSpec.accentColor
+        drawOval(ring.copy(alpha = 0.75f * closed), Offset(center.x - 28.dp.toPx(), center.y - 11.dp.toPx()), Size(56.dp.toPx(), 22.dp.toPx()), style = Stroke(2.dp.toPx()))
         drawHardwareLabel(hwSpec.consoleLabel.uppercase(), center, 6.8f, Color.White.copy(alpha = 0.88f * closed), bold = true, letterSpacingEm = 0.10f)
     }
 
@@ -1941,7 +1971,7 @@ internal fun DrawScope.drawPs2ConsoleBack(frame: ConsoleInsertionFrame, tone: Sh
     val deckW = (w * 0.90f).coerceAtMost(332.dp.toPx())
     val deckL = cx - deckW * 0.5f
     val deckR = deckL + deckW
-    val topY = h * 0.34f
+    val topY = h * 0.29f
     val driveMouthY = h * 0.47f
     val midStepY = h * 0.63f
     val bottomY = h * 0.78f
@@ -1956,15 +1986,28 @@ internal fun DrawScope.drawPs2ConsoleBack(frame: ConsoleInsertionFrame, tone: Sh
         lineTo(deckL, driveMouthY)
         close()
     }
-    drawPath(roofPath, brush = Brush.verticalGradient(0f to tone(Color(0xFF2B2E36)), 1f to tone(Color(0xFF1A1C22)), startY = topY, endY = driveMouthY))
-    // Subtle ribbed top grooves + debossed "PlayStation 2" branding on upper monolith deck
-    for (r in 0..4) {
-        val x = deckL + 28.dp.toPx() + r * 20.dp.toPx()
-        drawLine(tone(Color(0xFF111318)), Offset(x, topY + 2.dp.toPx()), Offset(x - 6.dp.toPx(), driveMouthY - 2.dp.toPx()), 1.4.dp.toPx())
+    drawPath(roofPath, brush = Brush.verticalGradient(0f to tone(Color(0xFF30333C)), 0.55f to tone(Color(0xFF24272E)), 1f to tone(Color(0xFF1A1C22)), startY = topY, endY = driveMouthY))
+    // Satin sheen across the lid, and the fine vent slots along its back edge.
+    drawPath(roofPath, brush = Brush.linearGradient(0f to Color.White.copy(alpha = 0f), 0.45f to Color.White.copy(alpha = 0.09f), 0.6f to Color.White.copy(alpha = 0f), start = Offset(deckL, topY), end = Offset(deckR, driveMouthY)))
+    for (r in 0..13) {
+        val x = deckL + 46.dp.toPx() + r * ((deckW - 92.dp.toPx()) / 13f)
+        drawLine(tone(Color(0xFF0E1014)), Offset(x, topY + 3.dp.toPx()), Offset(x, topY + 9.dp.toPx()), 2.dp.toPx(), cap = StrokeCap.Round)
     }
+    // The lid is a separate layer: a recessed seam runs round it just inside the edge.
+    val seam = Path().apply {
+        moveTo(deckL + 26.dp.toPx(), topY + 13.dp.toPx())
+        lineTo(deckR - 26.dp.toPx(), topY + 13.dp.toPx())
+        lineTo(deckR - 9.dp.toPx(), driveMouthY - 4.dp.toPx())
+        lineTo(deckL + 9.dp.toPx(), driveMouthY - 4.dp.toPx())
+        close()
+    }
+    drawPath(seam, color = tone(Color(0xFF0F1115)), style = Stroke(1.4.dp.toPx()))
+    drawPath(roofPath, color = Color.White.copy(alpha = 0.10f), style = Stroke(1.dp.toPx()))
+    // The PlayStation logo near the front left corner, and the name across the lid.
+    drawHardwareLabel("PS", Offset(deckL + 36.dp.toPx(), driveMouthY - 13.dp.toPx()), 8.5f, tone(Color(0xFF8D96AA)), bold = true, letterSpacingEm = 0.02f)
     drawHardwareLabel(
         text = "PlayStation 2",
-        center = Offset(cx + deckW * 0.14f, (topY + driveMouthY) * 0.52f),
+        center = Offset(cx + deckW * 0.14f, (topY + driveMouthY) * 0.5f + 3.dp.toPx()),
         textSizeDp = 9.0f,
         color = tone(Color(0xFF6B7792)).copy(alpha = 0.78f),
         bold = true,

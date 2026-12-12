@@ -54,7 +54,7 @@ object ConsoleDrawings {
         "neogeo" -> DrawnConsoleLayout(430, 0.50f, 172f / 430f, 0.12f, 0.78f, 184f, 150f)
         "atari2600" -> DrawnConsoleLayout(450, 0.50f, 168f / 450f, 0.09f, 0.70f, 120f, 132f)
         "atari7800" -> DrawnConsoleLayout(430, 0.50f, 168f / 430f, 0.83f, 0.52f, 120f, 132f)
-        "coleco" -> DrawnConsoleLayout(440, 0.72f, 222f / 440f, 0.86f, 0.80f, 120f, 120f)
+        "coleco" -> DrawnConsoleLayout(440, 0.50f, 140f / 440f, 0.86f, 0.80f, 120f, 120f)
         "jaguar" -> DrawnConsoleLayout(450, 0.50f, 150f / 450f, 0.20f, 0.74f, 150f, 120f)
         "arcade" -> DrawnConsoleLayout(720, 0.50f, 52f / 720f, 0.50f, 0.14f, 140f, 110f)
         else -> null
@@ -86,7 +86,63 @@ object ConsoleDrawings {
             "jaguar" -> jaguar(d)
             "arcade" -> arcadeCabinet(d)
         }
-        return bmp
+        return finish(bmp)
+    }
+
+    /**
+     * Gives every drawing the same finish as the photos: light catching the top edges, the
+     * underside falling into shade, a faint plastic grain, and a soft contact shadow.
+     */
+    private fun finish(src: Bitmap): Bitmap {
+        val w = src.width
+        val h = src.height
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        val out = IntArray(w * h)
+        var minX = w
+        var maxX = -1
+        var maxY = -1
+        var seed = 0x2545F491
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val i = y * w + x
+                val c = px[i]
+                val a = c ushr 24
+                if (a < 8) continue
+                if (x < minX) minX = x
+                if (x > maxX) maxX = x
+                if (y > maxY) maxY = y
+                var f = 1f
+                val up2 = if (y >= 2) px[i - 2 * w] ushr 24 else 0
+                val up5 = if (y >= 5) px[i - 5 * w] ushr 24 else 0
+                val dn = if (y < h - 4) px[i + 4 * w] ushr 24 else 0
+                if (up2 < 40) f += 0.30f else if (up5 < 40) f += 0.12f
+                if (dn < 40) f -= 0.20f
+                seed = seed xor (seed shl 13); seed = seed xor (seed ushr 17); seed = seed xor (seed shl 5)
+                f += ((seed and 1023) / 1023f - 0.5f) * 0.04f
+                val lift = if (up2 < 40) 10 else 0
+                val r = ((c shr 16 and 255) * f + lift).toInt().coerceIn(0, 255)
+                val g = ((c shr 8 and 255) * f + lift).toInt().coerceIn(0, 255)
+                val b = ((c and 255) * f + lift).toInt().coerceIn(0, 255)
+                out[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+        val dst = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(dst)
+        if (maxX > minX) {
+            val cx = (minX + maxX) / 2f
+            val rw = (maxX - minX) * 0.50f
+            val cy = (maxY - 4).toFloat().coerceAtMost(h - 14f)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(cx, cy, rw, intArrayOf(0x8C000000.toInt(), 0x40000000, 0x00000000), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+            }
+            canvas.save()
+            canvas.scale(1f, 0.06f, cx, cy)
+            canvas.drawCircle(cx, cy, rw, paint)
+            canvas.restore()
+        }
+        canvas.drawBitmap(out, 0, w, 0f, 0f, w, h, true, null)
+        return dst
     }
 
     // ---------------------------------------------------------------------------------------
@@ -96,10 +152,12 @@ object ConsoleDrawings {
     private class Pen(val c: Canvas) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
+        /** Darkens (f < 1) or lights (f > 1) a colour; light is added too, so black plastic still shines. */
         fun shade(color: Int, f: Float): Int {
-            val r = ((color shr 16 and 255) * f).toInt().coerceIn(0, 255)
-            val g = ((color shr 8 and 255) * f).toInt().coerceIn(0, 255)
-            val b = ((color and 255) * f).toInt().coerceIn(0, 255)
+            val add = ((f - 1f) * 52f).coerceAtLeast(0f)
+            val r = ((color shr 16 and 255) * f + add).toInt().coerceIn(0, 255)
+            val g = ((color shr 8 and 255) * f + add).toInt().coerceIn(0, 255)
+            val b = ((color and 255) * f + add).toInt().coerceIn(0, 255)
             return (color and -0x1000000) or (r shl 16) or (g shl 8) or b
         }
 
@@ -156,7 +214,10 @@ object ConsoleDrawings {
         fun slot(cx: Float, lipY: Float, width: Float, depth: Float) {
             vgrad(lipY - depth, lipY, 0xFF050506.toInt(), 0xFF1A1B20.toInt())
             rr(cx - width / 2f, lipY - depth, cx + width / 2f, lipY + 4f, 6f)
-            stroke(0x30FFFFFF, 1.5f)
+            // A lit rim round the opening so it reads on dark shells too.
+            stroke(0x2EFFFFFF, 2f)
+            rr(cx - width / 2f - 3f, lipY - depth - 3f, cx + width / 2f + 3f, lipY + 7f, 8f)
+            stroke(0x48FFFFFF, 1.5f)
             c.drawLine(cx - width / 2f + 6f, lipY + 3f, cx + width / 2f - 6f, lipY + 3f, p)
         }
 
@@ -238,17 +299,30 @@ object ConsoleDrawings {
 
     private fun gameGear(d: Pen) {
         val body = 0xFF1E1F24.toInt()
-        d.handheldBody(50f, 96f, 670f, 390f, 70f, body)
+        // The wide grips either side bulge past the middle section.
+        d.vgrad(110f, 390f, d.shade(body, 1.05f), d.shade(body, 0.62f))
+        d.c.drawOval(RectF(30f, 116f, 250f, 396f), d.p)
+        d.c.drawOval(RectF(470f, 116f, 690f, 396f), d.p)
+        d.handheldBody(70f, 96f, 650f, 386f, 64f, body)
         d.slot(360f, 92f, 210f, 14f)
-        d.screen(222f, 130f, 498f, 340f, 0xFF2B2D34.toInt(), 0xFF203328.toInt(), 22f)
-        d.text("GAME GEAR", 360f, 368f, 17f, 0xFFE8E8EC.toInt(), italic = true)
-        d.dpad(130f, 240f, 30f)
-        d.button(560f, 262f, 30f, 0xFF2C3550.toInt()); d.button(626f, 218f, 30f, 0xFF2C3550.toInt())
-        d.text("1", 560f, 312f, 16f, 0xFF9DA4B8.toInt()); d.text("2", 626f, 268f, 16f, 0xFF9DA4B8.toInt())
-        d.fill(0xFF2357C8.toInt()); d.rr(560f, 140f, 612f, 158f, 9f)
-        d.text("START", 586f, 178f, 13f, 0xFF9DA4B8.toInt())
-        d.stroke(0x66000000, 3f)
-        for (i in 0 until 4) d.c.drawLine(98f + i * 14f, 320f, 120f + i * 14f, 300f, d.p)
+        // The big screen surround with its bevel and the stripes under the logo.
+        d.vgrad(118f, 360f, 0xFF34363E.toInt(), 0xFF1A1B20.toInt())
+        d.rr(196f, 118f, 524f, 362f, 22f)
+        d.stroke(0x40FFFFFF, 2f); d.rr(197f, 119f, 523f, 361f, 22f)
+        d.screen(222f, 140f, 498f, 330f, 0xFF15161A.toInt(), 0xFF1F3327.toInt(), 16f)
+        d.text("SEGA", 236f, 136f, 15f, 0xFF7FA3E6.toInt(), align = Paint.Align.LEFT, spacing = 0.2f)
+        d.text("GAME GEAR", 360f, 352f, 16f, 0xFFE8E8EC.toInt(), italic = true, spacing = 0.12f)
+        d.fill(0xFF2357C8.toInt()); d.rr(258f, 342f, 300f, 346f, 2f)
+        d.fill(0xFFD3202A.toInt()); d.rr(420f, 342f, 462f, 346f, 2f)
+        d.dpad(140f, 236f, 30f)
+        d.button(566f, 262f, 30f, 0xFF333A52.toInt()); d.button(626f, 214f, 30f, 0xFF333A52.toInt())
+        d.text("1", 566f, 312f, 16f, 0xFF9DA4B8.toInt()); d.text("2", 626f, 264f, 16f, 0xFF9DA4B8.toInt())
+        d.fill(0xFF2357C8.toInt()); d.rr(560f, 134f, 612f, 152f, 9f)
+        d.text("START", 586f, 172f, 13f, 0xFF9DA4B8.toInt())
+        // Speaker holes, bottom left.
+        d.fill(0xFF0A0A0C.toInt())
+        for (r in 0 until 3) for (k in 0 until 4) d.c.drawCircle(104f + k * 15f + r * 7f, 312f + r * 15f, 4f, d.p)
+        d.fill(0xFFE0242C.toInt()); d.c.drawCircle(200f, 140f, 4f, d.p)
     }
 
     private fun sega32x(d: Pen) {
@@ -274,20 +348,31 @@ object ConsoleDrawings {
     private fun virtualBoy(d: Pen) {
         val red = 0xFFB3141E.toInt()
         val black = 0xFF17181C.toInt()
-        // The bipod stand.
-        d.vgrad(300f, 520f, 0xFF2A2B30.toInt(), 0xFF111216.toInt())
-        d.c.drawPath(d.poly(300f, 300f, 330f, 300f, 250f, 520f, 210f, 520f), d.p)
-        d.c.drawPath(d.poly(390f, 300f, 420f, 300f, 510f, 520f, 470f, 520f), d.p)
-        d.fill(0xFF0B0C0F.toInt()); d.rr(190f, 510f, 270f, 530f, 8f); d.rr(450f, 510f, 530f, 530f, 8f)
-        // Visor: red top shell over a black lower half, with the rubber eye hood at the back.
-        d.fill(0xFF0A0A0C.toInt())
-        d.rr(220f, 70f, 500f, 150f, 40f)
-        d.slab(130f, 590f, 100f, 620f, 110f, 210f, 320f, red, 26f)
-        d.vgrad(240f, 320f, d.shade(black, 1.2f), black)
-        d.rr(100f, 250f, 620f, 320f, 26f)
+        // The bipod stand, with its shoulder clamp.
+        d.vgrad(300f, 520f, 0xFF2E2F35.toInt(), 0xFF111216.toInt())
+        d.c.drawPath(d.poly(296f, 300f, 332f, 300f, 252f, 520f, 206f, 520f), d.p)
+        d.c.drawPath(d.poly(388f, 300f, 424f, 300f, 514f, 520f, 468f, 520f), d.p)
+        d.fill(0xFF0B0C0F.toInt()); d.rr(186f, 508f, 272f, 530f, 9f); d.rr(448f, 508f, 534f, 530f, 9f)
+        d.vgrad(290f, 330f, 0xFF2A2B30.toInt(), 0xFF101114.toInt()); d.rr(280f, 296f, 440f, 334f, 12f)
+        // Rubber eye hood at the back.
+        d.vgrad(64f, 150f, 0xFF2A2A2E.toInt(), 0xFF0A0A0C.toInt())
+        d.rr(210f, 64f, 510f, 150f, 44f)
+        // Visor: a domed red top shell over the black lower half, wider at the front.
+        d.slab(130f, 590f, 92f, 628f, 110f, 214f, 318f, red, 30f)
+        d.p.shader = RadialGradient(300f, 140f, 260f, 0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        d.c.drawPath(d.roundedQuad(130f, 110f, 590f, 110f, 628f, 214f, 92f, 214f, 30f), d.p)
+        d.vgrad(246f, 318f, d.shade(black, 1.4f), black)
+        d.rr(92f, 250f, 628f, 318f, 28f)
         d.slot(360f, 112f, 230f, 14f)
-        d.fill(0xFF0C0C0E.toInt()); d.rr(300f, 264f, 420f, 300f, 18f)
-        d.text("VIRTUAL BOY", 150f, 238f, 26f, 0xFFF2F2F2.toInt(), italic = true, align = Paint.Align.LEFT)
+        // Focus slider and eye-distance dial on top.
+        d.fill(0xFF0E0E10.toInt()); d.rr(180f, 150f, 250f, 164f, 7f)
+        d.vgrad(146f, 166f, 0xFF4A4B52.toInt(), 0xFF1A1B1F.toInt()); d.rr(206f, 146f, 226f, 168f, 5f)
+        d.button(520f, 158f, 15f, 0xFF2A2B30.toInt())
+        // The front grille (the dark lens window) and the badge.
+        d.fill(0xFF0A0A0C.toInt()); d.rr(286f, 262f, 434f, 304f, 20f)
+        d.stroke(0x30FFFFFF, 2f); d.rr(287f, 263f, 433f, 303f, 20f)
+        d.text("VIRTUAL BOY", 140f, 240f, 26f, 0xFFF2F2F2.toInt(), italic = true, align = Paint.Align.LEFT)
+        d.text("Nintendo", 580f, 240f, 18f, 0xFFF2D9DA.toInt(), align = Paint.Align.RIGHT, spacing = 0.02f)
     }
 
     private fun lynx(d: Pen) {
@@ -417,38 +502,55 @@ object ConsoleDrawings {
             d.fill(0xFF2B2D33.toInt()); d.rr(x - 50f, 150f, x + 50f, 230f, 8f)
             d.button(x, 190f, 18f, 0xFF18191D.toInt())
         }
-        d.slot(518f, 222f, 200f, 22f)
+        d.slot(360f, 140f, 190f, 20f)
         d.text("COLECOVISION", 150f, 370f, 20f, 0xFFE8E8EC.toInt(), align = Paint.Align.LEFT, spacing = 0.15f)
     }
 
     private fun jaguar(d: Pen) {
-        val body = 0xFF17181C.toInt()
-        // A curvy body: one rounded hump rising from a wide base.
-        val outline = Path().apply {
-            moveTo(40f, 330f)
-            cubicTo(40f, 200f, 160f, 110f, 360f, 110f)
-            cubicTo(560f, 110f, 680f, 200f, 680f, 330f)
-            lineTo(680f, 380f)
-            quadTo(680f, 410f, 650f, 410f)
-            lineTo(70f, 410f)
-            quadTo(40f, 410f, 40f, 380f)
+        val body = 0xFF141519.toInt()
+        // A wide low base with curved sides...
+        d.slab(80f, 640f, 30f, 690f, 210f, 330f, 404f, body, 48f)
+        // ...a raised hump at the back holding the cartridge slot...
+        val hump = Path().apply {
+            moveTo(150f, 236f)
+            cubicTo(170f, 150f, 250f, 104f, 360f, 104f)
+            cubicTo(470f, 104f, 550f, 150f, 570f, 236f)
             close()
         }
-        d.vgrad(110f, 410f, d.shade(body, 1.7f), d.shade(body, 0.7f))
-        d.c.drawPath(outline, d.p)
-        d.p.shader = RadialGradient(300f, 170f, 260f, 0x33FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-        d.c.drawPath(outline, d.p)
+        d.vgrad(104f, 236f, d.shade(body, 2.0f), d.shade(body, 1.15f))
+        d.c.drawPath(hump, d.p)
+        d.p.shader = RadialGradient(300f, 140f, 220f, 0x30FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        d.c.drawPath(hump, d.p)
         d.slot(360f, 150f, 300f, 26f)
-        d.text("JAGUAR", 90f, 360f, 40f, 0xFFD2181F.toInt(), italic = true, align = Paint.Align.LEFT, spacing = 0.02f)
-        d.text("64-BIT", 630f, 360f, 18f, 0xFFE8E8EC.toInt(), align = Paint.Align.RIGHT)
-        d.fill(0xFF0A0A0C.toInt()); d.rr(470f, 300f, 600f, 330f, 8f)
+        // ...and the rounded nose sweeping down the front.
+        d.vgrad(236f, 404f, d.shade(body, 1.5f), d.shade(body, 0.7f))
+        d.c.drawPath(d.roundedQuad(250f, 236f, 470f, 236f, 520f, 404f, 200f, 404f, 40f), d.p)
+        d.stroke(0x26FFFFFF, 2f)
+        d.c.drawLine(268f, 240f, 452f, 240f, d.p)
+        // Gloss sweep across the base.
+        d.p.shader = LinearGradient(0f, 210f, 0f, 330f, 0x22FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        d.c.drawPath(d.roundedQuad(80f, 210f, 640f, 210f, 690f, 330f, 30f, 330f, 48f), d.p)
+        d.text("JAGUAR", 540f, 300f, 34f, 0xFFD2181F.toInt(), italic = true, align = Paint.Align.LEFT, spacing = 0.02f)
+        d.text("64-BIT", 640f, 372f, 16f, 0xFFE8E8EC.toInt(), align = Paint.Align.RIGHT, spacing = 0.2f)
+        d.button(120f, 300f, 14f, 0xFF2A2B30.toInt())
+        d.fill(0xFFD2181F.toInt()); d.c.drawCircle(160f, 300f, 4f, d.p)
     }
 
     private fun arcadeCabinet(d: Pen) {
         val side = 0xFF1C1D24.toInt()
-        // Cabinet sides and front.
+        // The left side panel, seen at an angle, with its side art and red trim.
+        val sidePanel = d.poly(108f, 52f, 170f, 40f, 160f, 700f, 96f, 690f)
+        d.vgrad(40f, 700f, d.shade(side, 0.9f), d.shade(side, 0.5f))
+        d.c.drawPath(sidePanel, d.p)
+        d.p.shader = LinearGradient(100f, 200f, 160f, 600f, 0xAA2357C8.toInt(), 0x66E0242C, Shader.TileMode.CLAMP)
+        d.c.drawPath(d.poly(112f, 220f, 166f, 200f, 162f, 480f, 104f, 520f), d.p)
+        d.stroke(0xFFC0242C.toInt(), 5f)
+        d.c.drawPath(sidePanel, d.p)
+        // Cabinet front.
         d.vgrad(40f, 700f, d.shade(side, 1.3f), d.shade(side, 0.7f))
         d.c.drawPath(d.poly(170f, 40f, 550f, 40f, 560f, 700f, 160f, 700f), d.p)
+        d.stroke(0xFFC0242C.toInt(), 4f)
+        d.c.drawLine(552f, 44f, 562f, 696f, d.p)
         // Marquee, lit from inside.
         d.vgrad(60f, 150f, 0xFFFFD36A.toInt(), 0xFFE58A1F.toInt())
         d.rr(190f, 60f, 530f, 150f, 8f)

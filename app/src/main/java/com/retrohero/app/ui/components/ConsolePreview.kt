@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -61,7 +62,18 @@ fun ConsolePreview(console: String, edition: ConsoleEdition?, modifier: Modifier
         }
     }
     if (bitmap != null) {
-        Image(bitmap, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier)
+        Image(
+            bitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = modifier.drawBehind {
+                // Where the fitted picture's bottom edge lands, for a soft floor shadow.
+                val k = minOf(size.width / bitmap.width, size.height / bitmap.height)
+                val pw = bitmap.width * k
+                val bottom = (size.height + bitmap.height * k) / 2f
+                drawConsoleShadow(size.width / 2f, bottom - pw * 0.02f, pw * 0.92f, pw * 0.07f)
+            },
+        )
         return
     }
     val hw = remember(console, edition?.id) {
