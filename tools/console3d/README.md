@@ -117,3 +117,22 @@ DS Lite, not the back, so the back shows only L, R and the centred Slot-1.
     # crop (42,105)-(1398,595) -> 720x260 -> res/drawable-nodpi/console_nds.webp
 
 Slot-1 top edge at 88.3% of the height, 37.1%..63.4% of the width.
+
+### NES (in the app)
+
+Model: "Nintendo Entertainment System" by greenestbanana on Sketchfab
+(https://sketchfab.com/3d-models/c2332d623b364132bd780720eb74bddf), licence CC BY 4.0.
+Controller, cables and floor hidden; plastics warmed to real NES grey. The cartridge door's
+front plate (and its label) is swung 80 degrees up into the bay about its top edge, leaving the
+top lip in place. `ROTOBJ`/`CUTOBJ` in `sfmodel.py` do that.
+
+    COMMON='GLTF=nes/scene.gltf UNIT=100 LENS=30 NOFLOOR=1 RECOLOR=NesPlasticLight:#C9C6BE:0.5,NesPlasticDark:#3C3C3E:0.45
+      HIDE=Object_38,Object_40,Object_42,Object_44,Object_46,Object_48,Object_50,Object_52,Object_55,Object_57
+      TARGET=0,0,4 S=96 RX=1440 RY=950 CAM=-6,30,80 FIT=<zero mask 950x1440>'
+    env $COMMON ROTOBJ="Object_21:0:-0.0985:0.0432:x:80:y:lt:-0.0975,Object_23:0:-0.0985:0.0432:x:80" OUT=nes_open.png python sfmodel.py
+    env $COMMON OUT=nes_closed.png python sfmodel.py
+    # crop (42,33)-(1398,917) -> 720x469: open -> console_nes.webp;
+    # closed, transparent outside (195,462)-(1035,690) -> console_nes_door.webp (faded in as the door shuts)
+
+Bay mouth centred at 42.8% of the width, its lower edge at 60.7% of the height; power LED at
+(0.151, 0.893).

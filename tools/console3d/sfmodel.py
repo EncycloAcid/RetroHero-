@@ -22,6 +22,33 @@ for spec in filter(None, os.environ.get('RECOLOR', '').split(',')):
         for l in list(m.node_tree.links):
             if l.to_socket == b_.inputs['Roughness']: m.node_tree.links.remove(l)
         b_.inputs['Roughness'].default_value = float(p[2])
+# CUTOBJ=name:axis:gt|lt:value,...  deletes a mesh's vertices past a plane (import coords).
+# ROTOBJ=name:px:py:pz:axis:deg[:axis:gt|lt:val],... rotates a mesh (or only its verts past a plane) about a hinge through (px,py,pz).
+import bmesh
+from mathutils import Matrix
+def _bake(o):
+    if o.get('_baked'): return
+    o.data = o.data.copy(); o.data.transform(o.matrix_world)
+    o.parent = None; o.matrix_world = Matrix.Identity(4); o['_baked'] = 1
+def _find(name):
+    return [o for o in sc.objects if o.type == 'MESH' and name == o.name.split('_')[0] + '_' + o.name.split('_')[1]] or [o for o in sc.objects if o.type == 'MESH' and o.name.startswith(name)]
+for spec in filter(None, os.environ.get('CUTOBJ', '').split(',')):
+    n, ax, op, val = spec.split(':'); i = 'xyz'.index(ax); val = float(val)
+    for o in _find(n):
+        _bake(o); bm = bmesh.new(); bm.from_mesh(o.data)
+        dead = [v for v in bm.verts if (v.co[i] > val if op == 'gt' else v.co[i] < val)]
+        bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(o.data); bm.free()
+for spec in filter(None, os.environ.get('ROTOBJ', '').split(',')):
+    q = spec.split(':'); n, px, py, pz, ax, deg = q[:6]; P = Vector((float(px), float(py), float(pz)))
+    M = Matrix.Translation(P) @ Matrix.Rotation(math.radians(float(deg)), 4, ax.upper()) @ Matrix.Translation(-P)
+    flt = None if len(q) < 9 else ('xyz'.index(q[6]), q[7], float(q[8]))   # optional: only verts past a plane
+    for o in _find(n):
+        _bake(o)
+        for v in o.data.vertices:
+            if flt is None or (v.co[flt[0]] > flt[2] if flt[1] == 'gt' else v.co[flt[0]] < flt[2]):
+                v.co = M @ v.co
+        o.data.update()
+bpy.context.view_layer.update()
 root = bpy.data.objects.new('root', None); sc.collection.objects.link(root)
 tops = [o for o in sc.objects if o.parent is None and o is not root]
 for o in tops: o.parent = root

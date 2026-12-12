@@ -1247,17 +1247,19 @@ private fun NesPhotoFrontDeckStage(
     modifier: Modifier = Modifier,
 ) {
     val photo = rememberConsolePhoto(R.drawable.console_nes)
+    val doorSprite = rememberConsolePhoto(R.drawable.console_nes_door)
 
-    // Exact normalized measurements from console_grid_sheet_1.png (720x463)
+    // 3D render of a real NES-001 (720x469) with the cartridge door swung up into the bay.
+    // console_nes_door is the same view with the door shut (transparent elsewhere).
     val consoleW = 336f
-    val consoleH = consoleW * (463f / 720f) // 216.1dp
+    val consoleH = consoleW * (469f / 720f)
     val consoleTopY = 52f
-    val slotCxFrac = 0.42f
-    val slotTopY = consoleTopY + consoleH * 0.465f // 152.5dp (bottom rim of open flip-up door!)
+    val slotCxFrac = 0.428f
+    val slotTopY = consoleTopY + consoleH * 0.607f // lower edge of the dark bay mouth
     val slotOffsetX = (slotCxFrac - 0.5f) * consoleW // -26.9dp
 
-    val cartW = 188f
-    val cartH = 166f
+    val cartW = 296f // fills the real bay mouth (58% of the console width)
+    val cartH = 261f
     val startY = slotTopY + 52f
     val endY = slotTopY - cartH * 0.46f
     val yDp = startY + (endY - startY) * frame.insertDepth + frame.latchMotion * 13f
@@ -1341,7 +1343,10 @@ private fun NesPhotoFrontDeckStage(
                 clipRect(bottom = clipY) {
                     drawPhotoCentered(photo, left, top, cw, ch)
                 }
-                if (frame.seated && frame.lidOpen < 0.96f) {
+                if (frame.seated && frame.lidOpen < 0.96f && doorSprite != null) {
+                    val closed = (1f - frame.lidOpen).coerceIn(0f, 1f)
+                    drawPhotoCentered(doorSprite, left, top, cw, ch, alpha = closed)
+                } else if (frame.seated && frame.lidOpen < 0.96f) {
                     val closed = (1f - frame.lidOpen).coerceIn(0f, 1f)
                     val bayL = left + cw * 0.195f
                     val bayW = cw * 0.455f
@@ -1376,7 +1381,7 @@ private fun NesPhotoFrontDeckStage(
                     }
                 }
                 drawPhotoLedBloom(
-                    center = Offset(left + cw * 0.165f, top + ch * 0.845f),
+                    center = Offset(left + cw * 0.151f, top + ch * 0.893f),
                     color = Color(0xFFFF2430),
                     glow = frame.ledGlow,
                     radiusPx = 3.2.dp.toPx(),
