@@ -272,7 +272,9 @@ class EmulatorActivity : ComponentActivity() {
     private var bfiCapable by mutableStateOf(false)
     private var perfVsyncLocked by mutableStateOf(false)
     private var perfBfiActive by mutableStateOf(false)
-    private var choreographerActive = false
+    // Written from the main thread and from shutdownCore() on Dispatchers.IO.
+    @Volatile private var choreographerActive = false
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val vsyncCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!choreographerActive || shutDown) return
@@ -791,16 +793,28 @@ class EmulatorActivity : ComponentActivity() {
         }
     }
 
+    // Choreographer only exists on a thread with a Looper. Quit calls shutdownCore() on
+    // Dispatchers.IO, so both of these hop to the main thread when they're called elsewhere
+    // (calling Choreographer.getInstance() there crashed with "must have a looper").
     private fun startVsyncFeed() {
         if (choreographerActive || shutDown) return
         choreographerActive = true
-        Choreographer.getInstance().postFrameCallback(vsyncCallback)
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            Choreographer.getInstance().postFrameCallback(vsyncCallback)
+        } else {
+            mainHandler.post { if (choreographerActive && !shutDown) Choreographer.getInstance().postFrameCallback(vsyncCallback) }
+        }
     }
 
     private fun stopVsyncFeed() {
         if (!choreographerActive) return
+        // Clearing the flag first stops doFrame() re-posting itself even before the removal runs.
         choreographerActive = false
-        Choreographer.getInstance().removeFrameCallback(vsyncCallback)
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            Choreographer.getInstance().removeFrameCallback(vsyncCallback)
+        } else {
+            mainHandler.post { Choreographer.getInstance().removeFrameCallback(vsyncCallback) }
+        }
     }
 
     private fun applyDisplaySyncLock() {

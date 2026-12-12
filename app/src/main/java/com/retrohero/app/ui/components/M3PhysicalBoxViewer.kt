@@ -2330,8 +2330,10 @@ private fun shadeArgb(argb: Int, factor: Float): Int {
  * Bounded in-memory RAM cache for full 3D Case + Cartridge/Disc textures so reopening Game Info,
  * tapping the 3D Case Inspector, or pulling a case from the 3D Bookshelf is instant (0 ms).
  */
-private object PhysicalTexturesCache {
-    private val cache = object : android.util.LruCache<String, ResolvedPhysicalTextures>(48 * 1024) {
+internal object PhysicalTexturesCache {
+    // A share of this process's heap rather than a fixed 48 MB: on a 256 MB heap that was a
+    // fifth of everything, alongside the shelf cache and the image loader (out of memory).
+    private val cache = object : android.util.LruCache<String, ResolvedPhysicalTextures>(heapShareKb(1f / 14f)) {
         override fun sizeOf(key: String, value: ResolvedPhysicalTextures): Int {
             val seen = java.util.IdentityHashMap<Bitmap, Boolean>(6)
             var bytes = 0
@@ -2350,6 +2352,25 @@ private object PhysicalTexturesCache {
 
     fun get(key: String): ResolvedPhysicalTextures? = cache.get(key)
     fun put(key: String, value: ResolvedPhysicalTextures) { cache.put(key, value) }
+    fun clear() = cache.evictAll()
+    fun trimToHalf() = cache.trimToSize(cache.maxSize() / 2)
+}
+
+/** [fraction] of the maximum heap, in KB, for sizing bitmap caches. */
+internal fun heapShareKb(fraction: Float): Int =
+    ((Runtime.getRuntime().maxMemory() / 1024L) * fraction).toInt().coerceIn(4 * 1024, 48 * 1024)
+
+/** Frees the 3D case caches when Android says memory is getting low. */
+object PhysicalArtMemory {
+    fun onTrimMemory(level: Int) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            PhysicalTexturesCache.clear()
+            ShelfCaseCache.clear()
+        } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            PhysicalTexturesCache.trimToHalf()
+            ShelfCaseCache.trimToHalf()
+        }
+    }
 }
 
 private val instantStubCache = java.util.concurrent.ConcurrentHashMap<String, ResolvedPhysicalTextures>()
@@ -4407,11 +4428,16 @@ internal class ShelfCaseArt(val textures: ResolvedPhysicalTextures, val boxAspec
 }
 
 /** Shelf cases kept within a fixed memory budget (full-size viewer textures are several MB each). */
-private object ShelfCaseCache {
-    private val cache = object : android.util.LruCache<String, ShelfCaseArt>(24 * 1024) {
+internal object ShelfCaseCache {
+    private val cache = object : android.util.LruCache<String, ShelfCaseArt>(heapShareKb(1f / 20f)) {
         override fun sizeOf(key: String, value: ShelfCaseArt) = (value.bytes / 1024).coerceAtLeast(1)
     }
-    private val byGame = android.util.LruCache<String, ShelfCaseArt>(64)
+    // Also bounded by bytes: counting entries let 64 cases stay alive after `cache` dropped them.
+    private val byGame = object : android.util.LruCache<String, ShelfCaseArt>(heapShareKb(1f / 40f)) {
+        override fun sizeOf(key: String, value: ShelfCaseArt) = (value.bytes / 1024).coerceAtLeast(1)
+    }
+    fun clear() { cache.evictAll(); byGame.evictAll() }
+    fun trimToHalf() { cache.trimToSize(cache.maxSize() / 2); byGame.trimToSize(byGame.maxSize() / 2) }
     fun get(key: String): ShelfCaseArt? = cache.get(key)
     fun put(key: String, value: ShelfCaseArt) { cache.put(key, value) }
     fun peekGame(gameKey: String): ShelfCaseArt? = byGame.get(gameKey)

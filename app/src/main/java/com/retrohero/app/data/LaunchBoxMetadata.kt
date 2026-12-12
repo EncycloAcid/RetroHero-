@@ -575,57 +575,87 @@ object LaunchBoxMetadata {
         }
     }
 
-    /** Streams a local LaunchBox `Metadata.zip` into compact per-platform JSONL files. */
+    /**
+     * Streams a local LaunchBox `Metadata.zip` into compact per-platform JSONL files.
+     *
+     * Memory stays small whatever the size of the database: games and images go straight to
+     * per-platform scratch files as they are parsed, and only one platform's images are held
+     * at a time while each output file is assembled. (Holding every game and image as JSON
+     * objects at once used most of a 256 MB heap and crashed the app with OutOfMemoryError.)
+     */
     fun indexMetadataZipFile(
         zipFile: File,
         dbDir: File,
         onProgress: (String) -> Unit = {},
     ): LaunchBoxDbStatus {
         dbDir.mkdirs()
-        // First pass: index <Game> entries for supported platforms and <GameAlternateName>
-        val gamesById = HashMap<String, JSONObject>(32_768)
-        val gamesByPlatform = HashMap<String, MutableList<String>>()
-        val imagesById = HashMap<String, MutableList<JSONObject>>()
+        val work = File(dbDir, ".index-work").apply { deleteRecursively(); mkdirs() }
+        val platformOf = HashMap<String, String>(32_768)  // game id -> platform
+        val imageCount = HashMap<String, Int>(32_768)
+        val gameWriters = LinkedHashMap<String, java.io.BufferedWriter>()
+        val imageWriters = HashMap<String, java.io.BufferedWriter>()
+        fun scratch(prefix: String, platform: String) = File(work, prefix + platformIndexFile(work, platform).name)
+        var parsedGames = 0
 
-        ZipInputStream(BufferedInputStream(zipFile.inputStream())).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                if (entry.name.equals("Metadata.xml", ignoreCase = true)) {
-                    parseMetadataXmlStream(
-                        stream = zis,
-                        allowedPlatformsLower = supportedPlatformNamesLower,
-                        onGame = { id, platform, obj ->
-                            gamesById[id] = obj
-                            gamesByPlatform.getOrPut(platform) { ArrayList() }.add(id)
-                            if (gamesById.size % 5000 == 0) {
-                                onProgress("Indexed ${gamesById.size} games…")
-                            }
-                        },
-                        onImage = { id, imgObj ->
-                            if (id in gamesById) {
-                                val list = imagesById.getOrPut(id) { ArrayList(10) }
-                                if (list.size < 32) list += imgObj
-                            }
-                        },
-                    )
-                    break
+        try {
+            ZipInputStream(BufferedInputStream(zipFile.inputStream())).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    if (entry.name.equals("Metadata.xml", ignoreCase = true)) {
+                        parseMetadataXmlStream(
+                            stream = zis,
+                            allowedPlatformsLower = supportedPlatformNamesLower,
+                            onGame = { id, platform, obj ->
+                                platformOf[id] = platform
+                                gameWriters.getOrPut(platform) { scratch("g_", platform).bufferedWriter(Charsets.UTF_8) }.apply {
+                                    write(id); write("\t"); write(obj.toString()); newLine()
+                                }
+                                parsedGames++
+                                if (parsedGames % 5000 == 0) onProgress("Indexed $parsedGames games…")
+                            },
+                            onImage = { id, imgObj ->
+                                val platform = platformOf[id]
+                                if (platform != null) {
+                                    val n = imageCount[id] ?: 0
+                                    if (n < 32) {
+                                        imageCount[id] = n + 1
+                                        imageWriters.getOrPut(platform) { scratch("i_", platform).bufferedWriter(Charsets.UTF_8) }.apply {
+                                            write(id); write("\t"); write(imgObj.toString()); newLine()
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                        break
+                    }
+                    entry = zis.nextEntry
                 }
-                entry = zis.nextEntry
             }
+        } finally {
+            gameWriters.values.forEach { runCatching { it.close() } }
+            imageWriters.values.forEach { runCatching { it.close() } }
         }
 
-        // Write compact per-platform JSONL files atomically
+        // Assemble each platform's file: its images (only this platform's) joined onto its games.
         var writtenGames = 0
-        for ((platform, ids) in gamesByPlatform) {
+        for (platform in gameWriters.keys) {
+            val images = HashMap<String, MutableList<String>>()
+            scratch("i_", platform).takeIf { it.exists() }?.forEachLine(Charsets.UTF_8) { line ->
+                val tab = line.indexOf('\t')
+                if (tab > 0) images.getOrPut(line.substring(0, tab)) { ArrayList(4) } += line.substring(tab + 1)
+            }
             val outFile = platformIndexFile(dbDir, platform)
             val tmpFile = File(dbDir, outFile.name + ".tmp")
             tmpFile.bufferedWriter(Charsets.UTF_8).use { writer ->
-                for (id in ids) {
-                    val obj = gamesById[id] ?: continue
-                    val imgs = imagesById[id]
+                scratch("g_", platform).forEachLine(Charsets.UTF_8) { line ->
+                    val tab = line.indexOf('\t')
+                    if (tab <= 0) return@forEachLine
+                    val id = line.substring(0, tab)
+                    val obj = JSONObject(line.substring(tab + 1))
+                    val imgs = images[id]
                     if (!imgs.isNullOrEmpty()) {
                         val arr = JSONArray()
-                        imgs.forEach { arr.put(it) }
+                        imgs.forEach { arr.put(JSONObject(it)) }
                         obj.put("images", arr)
                     }
                     writer.write(obj.toString())
@@ -638,11 +668,13 @@ object LaunchBoxMetadata {
                 tmpFile.delete()
             }
         }
+        val platformCount = gameWriters.size
+        work.deleteRecursively()
 
         val status = LaunchBoxDbStatus(
             synced = writtenGames > 0,
             gameCount = writtenGames,
-            platformCount = gamesByPlatform.size,
+            platformCount = platformCount,
             updatedAtMs = System.currentTimeMillis(),
         )
         writeAtomic(

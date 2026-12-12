@@ -11,6 +11,17 @@ import com.retrohero.app.data.RomPatchStore
 import com.retrohero.app.data.Settings
 
 class RetroHeroApp : Application() {
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.retrohero.app.ui.components.PhysicalArtMemory.onTrimMemory(level)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        com.retrohero.app.ui.components.PhysicalArtMemory.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+    }
+
     lateinit var paths: AppPaths private set
     lateinit var settings: Settings private set
     val cores by lazy { CoreManager(this, paths) }
