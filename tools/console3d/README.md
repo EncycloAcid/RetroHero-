@@ -102,3 +102,18 @@ Textures as shipped, the two slot dust flaps hidden so the slot is open:
 
 Slot centred, near lip at 28.8% of the height, opening 44.6% of the width; the red power LED
 (in the vent between POWER and RESET) at (0.50, 0.69).
+
+### Nintendo DS Lite (in the app)
+
+Model: "Nintendo DS Lite" by ivo_hr on Sketchfab
+(https://sketchfab.com/3d-models/20b04ca556084032995684d8b387fd9e), licence CC BY 4.0.
+The model has one untextured material; it is made glossy Polar White and a dark cavity plus
+gold pins are added inside Slot-1. The stylus and power switch are on the right side of a real
+DS Lite, not the back, so the back shows only L, R and the centred Slot-1.
+
+    SWEEP=2 WORLD=0.9 GLTF=dslite/scene.gltf UNIT=2.77 LENS=30 NOFLOOR=1 RECOLOR="Scene_-_Root:#F2F2F4:0.14" \
+    ADDBOX="-0.79:0.47:0.5:1.27:-0.205:-0.035:#121215,-0.7:0.38:0.5:0.56:-0.16:-0.08:#B8923F" \
+    TARGET=0,0,1 S=64 RX=1440 RY=700 CAM=180,26,60 FIT=<zero mask 700x1440> OUT=nds.png python sfmodel.py
+    # crop (42,105)-(1398,595) -> 720x260 -> res/drawable-nodpi/console_nds.webp
+
+Slot-1 top edge at 88.3% of the height, 37.1%..63.4% of the width.

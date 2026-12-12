@@ -1114,12 +1114,13 @@ private fun Ds3dsPhotoSlot1Stage(
 
     // Measured exact normalized coordinates from console_grid_sheet_1.png
     val consoleW = 336f
-    val consoleH = if (is3ds) consoleW * (327f / 720f) else consoleW * (288f / 720f) // 152.6dp / 134.4dp
+    val consoleH = if (is3ds) consoleW * (327f / 720f) else consoleW * (260f / 720f)
     val consoleTopY = if (is3ds) 76f else 84f
-    val slotTopFrac = if (is3ds) 0.435f else 0.755f
+    // DS Lite: 3D render of the back (720x260); Slot-1 centred, its top edge at 88.3%.
+    val slotTopFrac = if (is3ds) 0.435f else 0.883f
     val slotTopY = consoleTopY + consoleH * slotTopFrac
-    val ledXFrac = if (is3ds) 0.90f else 0.078f
-    val ledYFrac = if (is3ds) 0.53f else 0.515f
+    val ledXFrac = if (is3ds) 0.90f else 0.07f
+    val ledYFrac = if (is3ds) 0.53f else 0.62f
 
     // DS/3DS Game Card lies flat (pins first, label facing UP!) & slides straight forward into Slot-1!
     val cardSizeDp = if (is3ds) 128f else 120f
@@ -1214,7 +1215,7 @@ private fun Ds3dsPhotoSlot1Stage(
                 drawNdsOr3dsConsoleFront(hwSpec, frame)
             }
             if (frame.insertDepth > 0.25f) {
-                val slotW = cw * (if (is3ds) 0.26f else 0.24f)
+                val slotW = cw * (if (is3ds) 0.26f else 0.263f)
                 drawLine(
                     color = Color.Black.copy(alpha = 0.52f * frame.insertDepth),
                     start = Offset(size.width * 0.5f - slotW * 0.5f, clipY + 1.dp.toPx()),
