@@ -111,10 +111,11 @@ The model has one untextured material; it is made glossy Polar White and a dark 
 gold pins are added inside Slot-1. The stylus and power switch are on the right side of a real
 DS Lite, not the back, so the back shows only L, R and the centred Slot-1.
 
-    SWEEP=2 WORLD=0.9 GLTF=dslite/scene.gltf UNIT=2.77 LENS=30 NOFLOOR=1 RECOLOR="Scene_-_Root:#F2F2F4:0.14" \
+    ROTZ=180 FRONT=600 SWEEP=2 WORLD=0.5 GLTF=dslite/scene.gltf UNIT=2.77 LENS=30 NOFLOOR=1 RECOLOR="Scene_-_Root:#EDEDF0:0.1" \
     ADDBOX="-0.79:0.47:0.5:1.27:-0.205:-0.035:#121215,-0.7:0.38:0.5:0.56:-0.16:-0.08:#B8923F" \
-    TARGET=0,0,1 S=64 RX=1440 RY=700 CAM=180,26,60 FIT=<zero mask 700x1440> OUT=nds.png python sfmodel.py
-    # crop (42,105)-(1398,595) -> 720x260 -> res/drawable-nodpi/console_nds.webp
+    TARGET=0,0,1 S=96 RX=1440 RY=700 CAM=0,26,60 FIT=<zero mask 700x1440> OUT=nds.png python sfmodel.py
+    # (model turned round so the front softbox and white sweep give the gloss on the back)
+    # levels rgb = (rgb - 18) * 1.22; crop (42,105)-(1398,595) -> 720x260 -> res/drawable-nodpi/console_nds.webp
 
 Slot-1 top edge at 88.3% of the height, 37.1%..63.4% of the width.
 
