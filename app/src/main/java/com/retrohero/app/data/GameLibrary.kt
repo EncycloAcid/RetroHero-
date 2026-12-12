@@ -34,6 +34,16 @@ class GameLibrary(private val context: Context, private val paths: AppPaths) {
     private val _scanProgress = MutableStateFlow("")
     val scanProgress: StateFlow<String> = _scanProgress
 
+    /** How many games the scan in progress has found so far. */
+    private val _scanFound = MutableStateFlow(0)
+    val scanFound: StateFlow<Int> = _scanFound
+
+    /**
+     * What the last scan decided for each file (id -> size and system). A rescan reuses it for
+     * any file whose size hasn't changed, so it doesn't have to open zips and disc images again.
+     */
+    private var known: Map<String, Pair<Long, String>> = emptyMap()
+
     fun find(id: String): Game? = _games.value.firstOrNull { it.id == id }
 
     private fun load(): List<Game> =
@@ -62,7 +72,14 @@ class GameLibrary(private val context: Context, private val paths: AppPaths) {
     suspend fun scan(folders: Collection<String>) = withContext(Dispatchers.IO) {
         if (_scanning.value) return@withContext
         _scanning.value = true
+        _scanFound.value = 0
         try {
+            known = buildMap {
+                for (g in _games.value) {
+                    put(g.id, g.size to g.systemId)
+                    for (d in g.discs) put(d.id, d.size to g.systemId)
+                }
+            }
             val found = ArrayList<Game>()
             for (folder in folders) {
                 val tree = Uri.parse(folder)
@@ -73,6 +90,7 @@ class GameLibrary(private val context: Context, private val paths: AppPaths) {
             scanLocal(paths.downloads, emptyList(), 0, found)
             publish(found)
         } finally {
+            known = emptyMap()
             _scanProgress.value = ""
             _scanning.value = false
         }
@@ -147,6 +165,7 @@ class GameLibrary(private val context: Context, private val paths: AppPaths) {
             if (isTrackFile(f.name, names)) continue
             val system = classify(f.name, f.length(), ancestors) { f.inputStream() } ?: continue
             out += localGame(f, system)
+            _scanFound.value = out.size
         }
     }
 
@@ -162,17 +181,21 @@ class GameLibrary(private val context: Context, private val paths: AppPaths) {
                 continue
             }
             if (isTrackFile(doc.name, names)) continue
-            val system = classify(doc.name, doc.size, ancestors) {
-                context.contentResolver.openInputStream(Saf.documentUri(tree, doc.docId))
+            val docUri = Saf.documentUri(tree, doc.docId)
+            val id = docUri.toString()
+            val remembered = known[id]?.takeIf { it.first == doc.size }?.let { Systems.get(it.second) }
+            val system = remembered ?: classify(doc.name, doc.size, ancestors) {
+                context.contentResolver.openInputStream(docUri)
             } ?: continue
             out += Game(
-                id = Saf.documentUri(tree, doc.docId).toString(),
+                id = id,
                 fileName = doc.name,
                 systemId = system.id,
                 treeUri = tree.toString(),
                 parentDocId = docId,
                 size = doc.size,
             )
+            _scanFound.value = out.size
         }
     }
 

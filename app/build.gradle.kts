@@ -147,6 +147,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.graphics:graphics-shapes:1.1.0")
     implementation("androidx.palette:palette-ktx:1.0.0")
+    // Installs the bundled baseline profiles on sideloaded APKs too, so start-up and scrolling
+    // run compiled code from the first launch instead of warming up in the interpreter.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("dev.chrisbanes.haze:haze:1.7.3")
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.activity:activity-compose:1.13.0")

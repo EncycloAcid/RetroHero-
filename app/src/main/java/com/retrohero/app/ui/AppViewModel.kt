@@ -125,6 +125,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val games = app.library.games
     val scanning = app.library.scanning
     val scanProgress = app.library.scanProgress
+    val scanFound = app.library.scanFound
     val coreStates = app.cores.states
     val folders = settings.romFolders
     val dynamicColor = settings.dynamicColor

@@ -36,6 +36,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import com.retrohero.app.ui.components.RetroHeroPullIndicator
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -114,6 +118,10 @@ internal fun M3LibraryPage(
     onQuickPlay: (Game) -> Unit,
     dossierFor: (Game) -> com.retrohero.app.data.GameDossier? = { null },
     loadDossier: (suspend (Game) -> com.retrohero.app.data.GameDossier)? = null,
+    scanning: Boolean = false,
+    scanProgress: String = "",
+    scanFound: () -> Int = { 0 },
+    onRescan: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val inset = LocalToolbarInset.current
@@ -152,356 +160,386 @@ internal fun M3LibraryPage(
         }
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = inset + 26.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    // Pull down to search the ROM folders again; the RetroHero mascot runs while it searches.
+    // A quick scan still shows him for a moment so the pull never just flickers.
+    val pullState = rememberPullToRefreshState()
+    var holdRefresh by remember { mutableStateOf(false) }
+    LaunchedEffect(holdRefresh) {
+        if (holdRefresh) {
+            kotlinx.coroutines.delay(1200)
+            holdRefresh = false
+        }
+    }
+    val refreshing = scanning || holdRefresh
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+            holdRefresh = true
+            onRescan()
+        },
+        state = pullState,
         modifier = Modifier.fillMaxSize(),
+        indicator = {
+            RetroHeroPullIndicator(
+                state = pullState,
+                isRefreshing = refreshing,
+                folder = scanProgress,
+                found = scanFound,
+            )
+        },
     ) {
-        // 1. Clean Shelves Display Header + 3D/2D Box Toggle + Sort Pill
-        item(key = "m3_lib_header", span = { GridItemSpan(maxLineSpan) }) {
-            Row(
-                Modifier.fillMaxWidth().m3StaggeredEntrance(0, slideDp = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        Modifier
-                            .clip(CircleShape)
-                            .background(cs.tertiaryContainer)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = inset + 26.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            // 1. Clean Shelves Display Header + 3D/2D Box Toggle + Sort Pill
+            item(key = "m3_lib_header", span = { GridItemSpan(maxLineSpan) }) {
+                Row(
+                    Modifier.fillMaxWidth().m3StaggeredEntrance(0, slideDp = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(cs.tertiaryContainer)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = "${systems.size} ${if (systems.size == 1) "console" else "consoles"} · ${filtered.size} shown",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onTertiaryContainer,
+                            )
+                        }
                         Text(
-                            text = "${systems.size} ${if (systems.size == 1) "console" else "consoles"} · ${filtered.size} shown",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cs.onTertiaryContainer,
+                            text = "Shelves",
+                            style = MaterialTheme.typography.displayMedium,
+                            color = cs.onBackground,
                         )
                     }
-                    Text(
-                        text = "Shelves",
-                        style = MaterialTheme.typography.displayMedium,
-                        color = cs.onBackground,
-                    )
-                }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (viewMode == 0) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (viewMode == 0) {
+                            Row(
+                                Modifier
+                                    .height(38.dp)
+                                    .clip(CircleShape)
+                                    .background(if (use3dCases) cs.primaryContainer else cs.surfaceContainerHighest)
+                                    .semantics { contentDescription = if (use3dCases) "3D retail box art" else "Flat box art" }
+                                    .clickable {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        use3dCases = !use3dCases
+                                    }
+                                    .padding(horizontal = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.ViewInAr,
+                                    contentDescription = null,
+                                    tint = if (use3dCases) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = if (use3dCases) "3D" else "2D",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (use3dCases) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+
                         Row(
                             Modifier
                                 .height(38.dp)
                                 .clip(CircleShape)
-                                .background(if (use3dCases) cs.primaryContainer else cs.surfaceContainerHighest)
-                                .semantics { contentDescription = if (use3dCases) "3D retail box art" else "Flat box art" }
+                                .background(cs.secondaryContainer)
+                                .semantics { contentDescription = "Sort games: ${M3LibrarySorts[sortIdx]}" }
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    use3dCases = !use3dCases
+                                    sortIdx = (sortIdx + 1) % M3LibrarySorts.size
                                 }
-                                .padding(horizontal = 11.dp),
+                                .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            Icon(
-                                Icons.Rounded.ViewInAr,
-                                contentDescription = null,
-                                tint = if (use3dCases) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp),
-                            )
+                            Icon(Icons.Rounded.SwapVert, null, tint = cs.onSecondaryContainer, modifier = Modifier.size(17.dp))
                             Text(
-                                text = if (use3dCases) "3D" else "2D",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (use3dCases) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                text = M3LibrarySorts[sortIdx],
+                                style = MaterialTheme.typography.labelMedium,
+                                color = cs.onSecondaryContainer,
                                 maxLines = 1,
                             )
                         }
                     }
+                }
+            }
 
-                    Row(
-                        Modifier
-                            .height(38.dp)
-                            .clip(CircleShape)
-                            .background(cs.secondaryContainer)
-                            .semantics { contentDescription = "Sort games: ${M3LibrarySorts[sortIdx]}" }
-                            .clickable {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                sortIdx = (sortIdx + 1) % M3LibrarySorts.size
-                            }
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(Icons.Rounded.SwapVert, null, tint = cs.onSecondaryContainer, modifier = Modifier.size(17.dp))
-                        Text(
-                            text = M3LibrarySorts[sortIdx],
-                            style = MaterialTheme.typography.labelMedium,
-                            color = cs.onSecondaryContainer,
-                            maxLines = 1,
+            // 2. Official M3 Pill SearchBar (54dp surfaceContainerHighest + animated layout switcher)
+            item(key = "m3_lib_search", span = { GridItemSpan(maxLineSpan) }) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .clip(CircleShape)
+                        .background(cs.surfaceContainerHighest)
+                        .padding(start = 18.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Rounded.Search, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = "Search ${games.size} titles…",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
+                            cursorBrush = SolidColor(cs.primary),
+                            modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                    if (query.isNotEmpty()) {
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(cs.surfaceContainer)
+                                .clickable { query = "" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (viewMode == 2) cs.primaryContainer else cs.surfaceContainer)
+                                .semantics { contentDescription = if (viewMode == 2) "Exit 3D shelf view" else "Switch to 3D shelf view" }
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    viewMode = if (viewMode == 2) 0 else 2
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ViewColumn,
+                                contentDescription = null,
+                                tint = if (viewMode == 2) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (viewMode != 2) cs.secondaryContainer else cs.surfaceContainer)
+                                .semantics { contentDescription = if (viewMode == 1) "Switch to grid view" else "Switch to list view" }
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    viewMode = if (viewMode == 1) 0 else 1
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AnimatedContent(
+                                targetState = viewMode == 1,
+                                transitionSpec = {
+                                    (scaleIn(spring(dampingRatio = 0.56f, stiffness = 460f), 0.55f) + fadeIn(tween(140))) togetherWith
+                                        (scaleOut(tween(110), 0.55f) + fadeOut(tween(100)))
+                                },
+                                label = "libViewModeIcon",
+                            ) { isList ->
+                                Icon(
+                                    imageVector = if (isList) Icons.Rounded.GridView else Icons.Rounded.ViewAgenda,
+                                    contentDescription = null,
+                                    tint = if (viewMode != 2) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        // 2. Official M3 Pill SearchBar (54dp surfaceContainerHighest + animated layout switcher)
-        item(key = "m3_lib_search", span = { GridItemSpan(maxLineSpan) }) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .clip(CircleShape)
-                    .background(cs.surfaceContainerHighest)
-                    .padding(start = 18.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(Icons.Rounded.Search, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(22.dp))
-                Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = "Search ${games.size} titles…",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = cs.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
-                        cursorBrush = SolidColor(cs.primary),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (query.isNotEmpty()) {
-                    Box(
-                        Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(cs.surfaceContainer)
-                            .clickable { query = "" },
-                        contentAlignment = Alignment.Center,
+            // 3. Organic Console Shape Filter Strip
+            if (systems.isNotEmpty()) {
+                item(key = "m3_lib_consoles", span = { GridItemSpan(maxLineSpan) }) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().m3StaggeredEntrance(1, slideDp = 14.dp),
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (viewMode == 2) cs.primaryContainer else cs.surfaceContainer)
-                            .semantics { contentDescription = if (viewMode == 2) "Exit 3D shelf view" else "Switch to 3D shelf view" }
-                            .clickable {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                viewMode = if (viewMode == 2) 0 else 2
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ViewColumn,
-                            contentDescription = null,
-                            tint = if (viewMode == 2) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (viewMode != 2) cs.secondaryContainer else cs.surfaceContainer)
-                            .semantics { contentDescription = if (viewMode == 1) "Switch to grid view" else "Switch to list view" }
-                            .clickable {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                viewMode = if (viewMode == 1) 0 else 1
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AnimatedContent(
-                            targetState = viewMode == 1,
-                            transitionSpec = {
-                                (scaleIn(spring(dampingRatio = 0.56f, stiffness = 460f), 0.55f) + fadeIn(tween(140))) togetherWith
-                                    (scaleOut(tween(110), 0.55f) + fadeOut(tween(100)))
-                            },
-                            label = "libViewModeIcon",
-                        ) { isList ->
-                            Icon(
-                                imageVector = if (isList) Icons.Rounded.GridView else Icons.Rounded.ViewAgenda,
-                                contentDescription = null,
-                                tint = if (viewMode != 2) cs.onSecondaryContainer else cs.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
+                        item(key = "m3_sys_all") {
+                            M3ConsoleChip(
+                                label = "All",
+                                badgeText = "${games.size}",
+                                polygon = MaterialShapes.Cookie6Sided,
+                                selected = selectedSystem == null,
+                                onClick = { onSelectSystem(null) },
+                            )
+                        }
+                        items(systems, key = { "m3_sys_${it.id}" }) { sys ->
+                            M3ConsoleChip(
+                                label = sys.shortName,
+                                badgeText = sys.tag,
+                                polygon = sys.polygon,
+                                selected = selectedSystem == sys.id,
+                                system = sys,
+                                onClick = { onSelectSystem(if (selectedSystem == sys.id) null else sys.id) },
                             )
                         }
                     }
                 }
             }
-        }
 
-        // 3. Organic Console Shape Filter Strip
-        if (systems.isNotEmpty()) {
-            item(key = "m3_lib_consoles", span = { GridItemSpan(maxLineSpan) }) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().m3StaggeredEntrance(1, slideDp = 14.dp),
+            // 4. Dynamic Console Spotlight Banner when filtering a specific hardware platform!
+            item(key = "m3_lib_sys_banner", span = { GridItemSpan(maxLineSpan) }) {
+                AnimatedVisibility(
+                    visible = activeSystemObj != null,
+                    enter = expandVertically(spring(dampingRatio = 0.72f, stiffness = 360f)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
                 ) {
-                    item(key = "m3_sys_all") {
-                        M3ConsoleChip(
-                            label = "All",
-                            badgeText = "${games.size}",
-                            polygon = MaterialShapes.Cookie6Sided,
-                            selected = selectedSystem == null,
-                            onClick = { onSelectSystem(null) },
-                        )
-                    }
-                    items(systems, key = { "m3_sys_${it.id}" }) { sys ->
-                        M3ConsoleChip(
-                            label = sys.shortName,
-                            badgeText = sys.tag,
-                            polygon = sys.polygon,
-                            selected = selectedSystem == sys.id,
-                            system = sys,
-                            onClick = { onSelectSystem(if (selectedSystem == sys.id) null else sys.id) },
-                        )
-                    }
+                    val sys = activeSystemObj ?: return@AnimatedVisibility
+                    M3ConsoleSpotlightBanner(
+                        system = sys,
+                        count = filtered.size,
+                        onShuffle = { filtered.randomOrNull()?.let(onQuickPlay) },
+                        onClear = { onSelectSystem(null) },
+                    )
                 }
             }
-        }
 
-        // 4. Dynamic Console Spotlight Banner when filtering a specific hardware platform!
-        item(key = "m3_lib_sys_banner", span = { GridItemSpan(maxLineSpan) }) {
-            AnimatedVisibility(
-                visible = activeSystemObj != null,
-                enter = expandVertically(spring(dampingRatio = 0.72f, stiffness = 360f)) + fadeIn(tween(200)),
-                exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
-            ) {
-                val sys = activeSystemObj ?: return@AnimatedVisibility
-                M3ConsoleSpotlightBanner(
-                    system = sys,
-                    count = filtered.size,
-                    onShuffle = { filtered.randomOrNull()?.let(onQuickPlay) },
-                    onClear = { onSelectSystem(null) },
+            // 5. M3 Expressive Connected Button Group
+            item(key = "m3_lib_filters", span = { GridItemSpan(maxLineSpan) }) {
+                M3ConnectedButtonGroup(
+                    options = M3LibraryFilters,
+                    selectedIndex = filterIdx,
+                    onSelect = { filterIdx = it },
+                    height = 42.dp,
+                    modifier = Modifier.m3StaggeredEntrance(2, slideDp = 14.dp),
                 )
             }
-        }
 
-        // 5. M3 Expressive Connected Button Group
-        item(key = "m3_lib_filters", span = { GridItemSpan(maxLineSpan) }) {
-            M3ConnectedButtonGroup(
-                options = M3LibraryFilters,
-                selectedIndex = filterIdx,
-                onSelect = { filterIdx = it },
-                height = 42.dp,
-                modifier = Modifier.m3StaggeredEntrance(2, slideDp = 14.dp),
-            )
-        }
-
-        // 6. Feature-First Asymmetric Magazine Grid or Android 16 Segmented List
-        if (filtered.isEmpty()) {
-            item(key = "m3_lib_empty", span = { GridItemSpan(maxLineSpan) }) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(cs.surfaceContainerHigh)
-                        .padding(vertical = 36.dp, horizontal = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    M3ShapeBadge(
-                        polygon = MaterialShapes.Clover4Leaf,
-                        containerColor = cs.secondaryContainer,
-                        size = 56.dp,
+            // 6. Feature-First Asymmetric Magazine Grid or Android 16 Segmented List
+            if (filtered.isEmpty()) {
+                item(key = "m3_lib_empty", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(cs.surfaceContainerHigh)
+                            .padding(vertical = 36.dp, horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(Icons.Rounded.Apps, null, tint = cs.onSecondaryContainer, modifier = Modifier.size(26.dp))
-                    }
-                    Text("No matching games", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-                    Text("Try clearing your search or tap + to add more ROMs.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-                }
-            }
-        } else if (viewMode == 2) {
-            item(key = "m3_lib_bookshelf", span = { GridItemSpan(maxLineSpan) }) {
-                M3BookshelfSection(
-                    games = filtered,
-                    stats = stats,
-                    onOpenDetail = onOpenDetail,
-                    onQuickPlay = onQuickPlay,
-                    dossierFor = dossierFor,
-                    loadDossier = loadDossier,
-                )
-            }
-        } else if (viewMode == 1) {
-            item(key = "m3_lib_segmented", span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    filtered.forEachIndexed { idx, game ->
-                        M3SegmentedGameRow(
-                            game = game,
-                            stat = stats[game.id],
-                            index = idx,
-                            count = filtered.size,
-                            onOpen = { onOpenDetail(game) },
-                            onPlay = { onQuickPlay(game) },
-                        )
+                        M3ShapeBadge(
+                            polygon = MaterialShapes.Clover4Leaf,
+                            containerColor = cs.secondaryContainer,
+                            size = 56.dp,
+                        ) {
+                            Icon(Icons.Rounded.Apps, null, tint = cs.onSecondaryContainer, modifier = Modifier.size(26.dp))
+                        }
+                        Text("No matching games", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+                        Text("Try clearing your search or tap + to add more ROMs.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                     }
                 }
-            }
-        } else {
-            // Clean "Shelves" gallery layout: horizontal status rows (Currently Playing, Completed, Favorites, Backlog)
-            // displaying tight 4-up rows of pure 3D retail box art (or 2D flat box art via 1-tap header toggle).
-            val shelfRows = buildList<Pair<String, List<Game>>> {
-                if (filterIdx != 0) {
-                    val label = when (filterIdx) {
-                        1 -> "Currently Playing"
-                        2 -> "Favorites"
-                        3 -> "Completed"
-                        else -> "Library"
-                    }
-                    add(label to filtered)
-                } else {
-                    val playingExplicit = filtered.filter { shelfStatuses[it.id] == "playing" }
-                    val playing = playingExplicit.ifEmpty {
-                        filtered.filter { (stats[it.id]?.seconds ?: 0L) > 0L && shelfStatuses[it.id] != "completed" }
-                            .sortedByDescending { stats[it.id]?.lastPlayed ?: 0L }
-                            .take(8)
-                    }
-                    val playingIds = playing.map { it.id }.toSet()
-                    val completed = filtered.filter { shelfStatuses[it.id] == "completed" }
-                    val completedIds = completed.map { it.id }.toSet()
-                    val favs = filtered.filter { it.id in favoriteIds && it.id !in playingIds && it.id !in completedIds }
-                    val favIds = favs.map { it.id }.toSet()
-                    val backlog = filtered.filter { it.id !in playingIds && it.id !in completedIds && it.id !in favIds }
-
-                    if (playing.isNotEmpty()) add("Currently Playing" to playing)
-                    if (completed.isNotEmpty()) add("Completed" to completed)
-                    if (favs.isNotEmpty()) add("Favorites" to favs)
-                    if (backlog.isNotEmpty()) add("Backlog" to backlog)
-                    if (isEmpty() && filtered.isNotEmpty()) add("Library" to filtered)
+            } else if (viewMode == 2) {
+                item(key = "m3_lib_bookshelf", span = { GridItemSpan(maxLineSpan) }) {
+                    M3BookshelfSection(
+                        games = filtered,
+                        stats = stats,
+                        onOpenDetail = onOpenDetail,
+                        onQuickPlay = onQuickPlay,
+                        dossierFor = dossierFor,
+                        loadDossier = loadDossier,
+                    )
                 }
-            }
-
-            item(key = "m3_shelves_showcase", span = { GridItemSpan(maxLineSpan) }) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    shelfRows.forEachIndexed { rowIdx, (sectionTitle, rowGames) ->
-                        M3CuratedShelfRow(
-                            title = sectionTitle,
-                            games = rowGames,
-                            use3dCases = use3dCases,
-                            dossierFor = dossierFor,
-                            loadDossier = loadDossier,
-                            onOpen = onOpenDetail,
-                            onPlay = onQuickPlay,
-                        )
-                        if (rowIdx < shelfRows.lastIndex) {
-                            HorizontalDivider(
-                                thickness = 0.75.dp,
-                                color = cs.outlineVariant.copy(alpha = 0.28f),
+            } else if (viewMode == 1) {
+                item(key = "m3_lib_segmented", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        filtered.forEachIndexed { idx, game ->
+                            M3SegmentedGameRow(
+                                game = game,
+                                stat = stats[game.id],
+                                index = idx,
+                                count = filtered.size,
+                                onOpen = { onOpenDetail(game) },
+                                onPlay = { onQuickPlay(game) },
                             )
+                        }
+                    }
+                }
+            } else {
+                // Clean "Shelves" gallery layout: horizontal status rows (Currently Playing, Completed, Favorites, Backlog)
+                // displaying tight 4-up rows of pure 3D retail box art (or 2D flat box art via 1-tap header toggle).
+                val shelfRows = buildList<Pair<String, List<Game>>> {
+                    if (filterIdx != 0) {
+                        val label = when (filterIdx) {
+                            1 -> "Currently Playing"
+                            2 -> "Favorites"
+                            3 -> "Completed"
+                            else -> "Library"
+                        }
+                        add(label to filtered)
+                    } else {
+                        val playingExplicit = filtered.filter { shelfStatuses[it.id] == "playing" }
+                        val playing = playingExplicit.ifEmpty {
+                            filtered.filter { (stats[it.id]?.seconds ?: 0L) > 0L && shelfStatuses[it.id] != "completed" }
+                                .sortedByDescending { stats[it.id]?.lastPlayed ?: 0L }
+                                .take(8)
+                        }
+                        val playingIds = playing.map { it.id }.toSet()
+                        val completed = filtered.filter { shelfStatuses[it.id] == "completed" }
+                        val completedIds = completed.map { it.id }.toSet()
+                        val favs = filtered.filter { it.id in favoriteIds && it.id !in playingIds && it.id !in completedIds }
+                        val favIds = favs.map { it.id }.toSet()
+                        val backlog = filtered.filter { it.id !in playingIds && it.id !in completedIds && it.id !in favIds }
+
+                        if (playing.isNotEmpty()) add("Currently Playing" to playing)
+                        if (completed.isNotEmpty()) add("Completed" to completed)
+                        if (favs.isNotEmpty()) add("Favorites" to favs)
+                        if (backlog.isNotEmpty()) add("Backlog" to backlog)
+                        if (isEmpty() && filtered.isNotEmpty()) add("Library" to filtered)
+                    }
+                }
+
+                item(key = "m3_shelves_showcase", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        shelfRows.forEachIndexed { rowIdx, (sectionTitle, rowGames) ->
+                            M3CuratedShelfRow(
+                                title = sectionTitle,
+                                games = rowGames,
+                                use3dCases = use3dCases,
+                                dossierFor = dossierFor,
+                                loadDossier = loadDossier,
+                                onOpen = onOpenDetail,
+                                onPlay = onQuickPlay,
+                            )
+                            if (rowIdx < shelfRows.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.75.dp,
+                                    color = cs.outlineVariant.copy(alpha = 0.28f),
+                                )
+                            }
                         }
                     }
                 }

@@ -93,6 +93,7 @@ fun M3ExpressiveAppView(
     folders: Set<String> = emptySet(),
     scanning: Boolean = false,
     scanProgress: String = "",
+    scanFound: () -> Int = { 0 },
     autoSave: Boolean = true,
     haptics: Boolean = true,
     sharpPixels: Boolean = false,
@@ -293,6 +294,10 @@ fun M3ExpressiveAppView(
                                 onQuickPlay = { g -> onPlay(g, null) },
                                 dossierFor = cachedDossierFor,
                                 loadDossier = loadDossierFor?.let { load -> { g: Game -> load(g, false) } },
+                                scanning = scanning,
+                                scanProgress = scanProgress,
+                                scanFound = scanFound,
+                                onRescan = onRescan,
                             )
                             else -> M3SettingsPage(
                                 games = games,

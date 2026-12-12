@@ -1347,8 +1347,9 @@ internal fun DrawScope.drawTopLidConsoleFront(hwSpec: ConsoleHardwareSpec, frame
 
 /** Shared recessed optical bay + metallic 3-ball spindle hub + diagonal laser lens rail. */
 private fun DrawScope.drawOpticalSpindleWell(cx: Float, bayCy: Float, rx: Float, ry: Float, lidOpen: Float, lidColor: Color) {
-    // Open hinged circular lid anchored directly onto the rear rim of the disc bay (zero floating gap!)
-    if (lidOpen > 0.06f) {
+    // Open hinged circular lid anchored onto the rear rim of the bay. Once it starts closing,
+    // drawClosingCircularLid takes over so the lid is never drawn twice.
+    if (lidOpen >= 0.999f) {
         val hingeY = bayCy - ry + 2.dp.toPx()
         val lidH = (ry * (0.52f + 1.05f * lidOpen)).coerceAtMost(rx * 1.15f)
         val lidTop = hingeY - lidH + 6.dp.toPx()
@@ -1425,6 +1426,19 @@ private fun DrawScope.drawOpticalSpindleWell(cx: Float, bayCy: Float, rx: Float,
 }
 
 /** Shared animated closing circular hinged lid sweeping down from rear hinge over the spinning disc. */
+/**
+ * Signed on-screen extent of a panel hinged along one edge, as it swings from closed (`open = 0`)
+ * to open (`open = 1`): positive values lie on the closed side of the hinge, negative on the
+ * open side. The panel passes edge-on in between, like a real lid seen from above.
+ */
+internal fun hingedExtent(open: Float, closedExtent: Float, openExtent: Float, openAngleDeg: Float = 105f): Float {
+    val a = Math.toRadians(openAngleDeg.toDouble())
+    val b = (closedExtent * kotlin.math.cos(a) + openExtent) / kotlin.math.sin(a)
+    val t = a * open.coerceIn(0f, 1f)
+    return (closedExtent * kotlin.math.cos(t) - b * kotlin.math.sin(t)).toFloat()
+}
+
+/** Shared closing circular lid: swings over on its rear hinge, solid all the way, and settles over the bay. */
 private fun DrawScope.drawClosingCircularLid(
     cx: Float,
     bayCy: Float,
@@ -1435,28 +1449,36 @@ private fun DrawScope.drawClosingCircularLid(
     midColor: Color,
     emblemDraw: DrawScope.(center: Offset, lidH: Float, closed: Float) -> Unit,
 ) {
-    if (lidOpen >= 0.96f) return
-    val closed = (1f - lidOpen).coerceIn(0f, 1f)
-    val lidTop = bayCy - ry - (1f - closed) * 58.dp.toPx()
-    val lidH = ry * 2f * (0.28f + 0.72f * closed)
+    if (lidOpen >= 0.999f) return
+    val hingeY = bayCy - ry + 2.dp.toPx()
+    val openH = (ry * 1.57f).coerceAtMost(rx * 1.15f)
+    val closedH = ry * 2f
+    val ext = hingedExtent(lidOpen, closedH, openH)
+    if (ext < 0f) {
+        // Still tipped back: we see the underside, darker as it turns edge-on.
+        val hgt = -ext
+        val top = hingeY - hgt + 6.dp.toPx() * (hgt / openH)
+        drawOval(
+            brush = Brush.verticalGradient(0f to midColor, 0.78f to Color(0xFF2A2E38), 1f to Color(0xFF181A22), startY = top, endY = top + hgt),
+            topLeft = Offset(cx - rx * 0.96f, top),
+            size = Size(rx * 1.92f, hgt.coerceAtLeast(1f)),
+        )
+        drawOval(Color.White.copy(alpha = 0.22f), Offset(cx - rx * 0.96f, top), Size(rx * 1.92f, hgt.coerceAtLeast(1f)), style = Stroke(1.4.dp.toPx()))
+        return
+    }
+    val closed = (ext / closedH).coerceIn(0f, 1f)
+    val lidTop = bayCy - ry
+    val lidH = ext.coerceAtLeast(1f)
+    // Lid rim thickness, visible as a darker band along the front edge.
+    drawOval(midColor.copy(red = midColor.red * 0.72f, green = midColor.green * 0.72f, blue = midColor.blue * 0.72f), Offset(cx - rx, lidTop + 3.dp.toPx() * closed), Size(rx * 2f, lidH))
     drawOval(
-        brush = Brush.verticalGradient(
-            0f to topColor.copy(alpha = (0.35f + closed * 0.65f).coerceIn(0f, 1f)),
-            1f to midColor.copy(alpha = (0.35f + closed * 0.65f).coerceIn(0f, 1f)),
-            startY = lidTop,
-            endY = lidTop + lidH,
-        ),
+        brush = Brush.verticalGradient(0f to topColor, 1f to midColor, startY = lidTop, endY = lidTop + lidH),
         topLeft = Offset(cx - rx, lidTop),
         size = Size(rx * 2f, lidH),
     )
-    drawOval(
-        color = Color.White.copy(alpha = 0.34f * closed),
-        topLeft = Offset(cx - rx, lidTop),
-        size = Size(rx * 2f, lidH),
-        style = Stroke(1.6.dp.toPx()),
-    )
-    if (closed > 0.38f) {
-        emblemDraw(Offset(cx, lidTop + lidH * 0.5f), lidH, closed)
+    drawOval(Color.White.copy(alpha = 0.34f * closed), Offset(cx - rx, lidTop), Size(rx * 2f, lidH), style = Stroke(1.6.dp.toPx()))
+    if (closed > 0.55f) {
+        emblemDraw(Offset(cx, lidTop + lidH * 0.5f), lidH, ((closed - 0.55f) / 0.45f).coerceIn(0f, 1f))
     }
 }
 

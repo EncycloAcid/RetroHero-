@@ -1,0 +1,4 @@
+# Ahead-of-time compile RetroHero's own code (library pages, shelves, the 3D viewer, the
+# emulator host). Compose and the other libraries ship their own profiles.
+HSPLcom/retrohero/app/**->**(**)**
+Lcom/retrohero/app/**;
