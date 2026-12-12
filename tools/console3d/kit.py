@@ -117,9 +117,17 @@ def studio(sc, target=(0, 0, 3), cam_dist=62, cam_elev=28, cam_az=-32, lens=85, 
     area('fill', (40, -25, 18), 40, 9000)
     area('rim', (10, 40, 35), 30, 9000)
     area('top', (0, 0, 60), 50, 9000)
+    if os.environ.get('FRONT'): area('front', (-15, -70, 22), 50, float(os.environ['FRONT']))
     # Floor shadow catcher.
     bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, 0))
     fl = bpy.context.active_object; fl.is_shadow_catcher = True
+    if os.environ.get('NOFLOOR'): fl.hide_render = True
+    if os.environ.get('SWEEP'):   # white studio sweep in front: seen only in reflections (photo-style glossy front faces)
+        bpy.ops.mesh.primitive_plane_add(size=300, location=(0, -160, -0.05))
+        sw = bpy.context.active_object; sw.visible_camera = False; sw.visible_shadow = False
+        m = bpy.data.materials.new('sweep'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+        e = nt.nodes.new('ShaderNodeEmission'); e.inputs['Strength'].default_value = float(os.environ['SWEEP'])
+        o = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(e.outputs[0], o.inputs[0]); sw.data.materials.append(m)
     return cam
 
 def render(sc, path):

@@ -33,7 +33,25 @@ compared side by side.
 |---|---|---|
 | NES | NES-Console-Set (front-left) | `CAM=27.6,29.5,179.2` |
 | Game Boy | Game-Boy-Original | `TILT=0 CAM=4,9,100` |
-| PS2 | Sony-PlayStation-2-30001-Console-FL | `CAM=25.3746,31.5404,-0.2305,255.6374,232.2674,1.3690,-3.4215,5.3220` |
+| PS2 | Sony-PlayStation-2-30001-Console-FL | `SWEEP=2.5 CAM=25.3746,31.5404,-0.2305,255.6374,232.2674,1.3690,-3.4215,6.0456` |
 
 Example: `S=48 RX=1280 RY=771 FIT=mask_ps2.npy CAM=... OUT=ps2.png python ps2.py`.
 Omit `FIT`/`CAM` to get the default product-shot angle.
+
+## Lighting switches
+
+- `NOFLOOR=1` hides the shadow-catcher floor (for cut-outs like the app's console images).
+- `SWEEP=<strength>` adds a white studio floor in front that only shows in reflections, giving
+  glossy front faces the same highlights as the Evan-Amos photos.
+- `FRONT=<watts>` adds a softbox from the front.
+
+## App drop-ins
+
+`app/console_ps2.webp` is the PS2 render made with the same camera and crop as
+`res/drawable-nodpi/console_ps2.webp` (photo bbox (86,72)-(1201,703), scaled to 720x406),
+so the tray coordinates in `PhotoPs2TrayStage` stay valid. Render at 2x and crop:
+
+    SWEEP=2.5 S=128 RX=2560 RY=1542 NOFLOOR=1 CAM=<PS2 CAM> OUT=app_ps2.png python ps2.py
+    # crop (172,144,2402,1406) -> resize 720x406 -> webp
+
+It is not wired in yet; the app still uses the photo.

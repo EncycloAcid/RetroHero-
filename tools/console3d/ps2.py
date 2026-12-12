@@ -4,7 +4,7 @@ from kit import *
 sc = reset()
 W, D, H = 30.1, 18.2, 7.8
 fy = -D / 2
-ZB = 2.95                       # top of the recessed base; fins above
+ZB = 2.72                       # top of the recessed base; fins above
 shell = mat('shell', srgb('#242529'), 0.6)
 finedge = mat('finedge', srgb('#26272C'), 0.38, coat=0.2)
 groove = mat('groove', srgb('#060607'), 0.9)
@@ -15,8 +15,10 @@ grey = mat('grey', srgb('#8A8D96'), 0.5)
 cyan = mat('cyan', srgb('#3FC3C8'), 0.4, emit=(0.25, 0.8, 0.82), emit_strength=1.5)
 bluei = mat('bluei', srgb('#3C78E8'), 0.4, emit=(0.25, 0.47, 0.95), emit_strength=1.5)
 # Base: set back ~1 cm at front and back, 1 cm left, 1.7 cm right.
-BX0, BX1 = -14.0, 13.4
-box('base', (BX1 - BX0, D - 1.8, ZB + 0.1), ((BX0 + BX1) / 2, 0, (ZB + 0.1) / 2), base_m, bevel=0.1)
+BX0, BX1 = -14.4, 12.6
+ZL = -0.9                      # the base reaches lower than the fin stack suggests (photo fit)
+bz = lambda z: ZL + z * (ZB - ZL) / ZB
+box('base', (BX1 - BX0, D - 1.8, ZB + 0.1 - ZL), ((BX0 + BX1) / 2, 0, (ZB + 0.1 + ZL) / 2), base_m, bevel=0.1)
 # Six fin layers 0.75 cm, separated by deep grooves that run all the way round.
 LH, G = (H - ZB) / 6, 0.13
 layers = []
@@ -26,7 +28,7 @@ for i in range(6):
     zc = z0 + (G if i < 5 else 0) + t / 2 if i < 5 else z0 + t / 2
     z0b = ZB + i * LH + (G if i > 0 else 0)
     th = LH - (G if i > 0 else 0)
-    o = box(f'fin{i}', (W, D, th), (0, 0, z0b + th / 2), finedge if i < 5 else shell, bevel=0.06 if i < 5 else 0.12)
+    o = box(f'fin{i}', (W, D, th), (0, 0, z0b + th / 2), finedge if i < 5 else shell, bevel=0.09 if i < 5 else 0.12)
     layers.append((z0b, z0b + th))
 # Groove cores (dark, recessed 0.8 cm) fill the gaps.
 for i in range(1, 6):
@@ -61,22 +63,23 @@ cut(ring, cyl('pw_hole', 0.15, 0.2, (13.5, FY - 0.11, 7.45), cyan, rot=(math.rad
 cut(ring, box('pw_gap', (0.16, 0.2, 0.2), (13.5, FY - 0.11, 7.62), cyan, bevel=0))
 box('pw_bar', (0.045, 0.03, 0.24), (13.5, FY - 0.115, 7.55), cyan, bevel=0)
 t = label('RESET', (13.5, FY - 0.11, 6.98), 0.2, cyan, kind='regular'); fit_width(t, 0.62)
-box('eject', (0.95, 0.12, 1.0), (13.5, FY - 0.04, 4.5), mat('btnf', srgb('#232428'), 0.3), bevel=0.05)
-plate('ej_tri', [(-0.2, 0), (0.2, 0), (0, 0.22)], 0.03, (13.4, FY - 0.13, 4.5), bluei, bevel=0)
-box('ej_bar', (0.4, 0.03, 0.07), (13.4, FY - 0.115, 4.4), bluei, bevel=0)
+box('eject', (0.95, 0.12, 1.0), (13.5, FY - 0.04, 4.1), mat('btnf', srgb('#232428'), 0.3), bevel=0.05)
+plate('ej_tri', [(-0.2, 0), (0.2, 0), (0, 0.22)], 0.03, (13.4, FY - 0.13, 4.1), bluei, bevel=0)
+box('ej_bar', (0.4, 0.03, 0.07), (13.4, FY - 0.115, 4.0), bluei, bevel=0)
 # Base front: blue USB / i.LINK block and the long vent grille.
 BFY = fy + 0.9 - 0.01
-box('usbblk', (4.0, 0.1, 2.7), (-11.95, BFY - 0.03, 1.75), blue, bevel=0.05)
+box('usbblk', (3.6, 0.1, 2.7 * (ZB - ZL) / ZB), (-12.15, BFY - 0.03, bz(1.75)), blue, bevel=0.05)
 for k in range(2):
-    box(f'usb{k}', (1.35, 0.1, 0.55), (-12.85, BFY - 0.08, 2.35 - k * 0.75), mat('usbmetal', srgb('#A4A7AE'), 0.3, metal=0.8), bevel=0.02)
-    box(f'usbi{k}', (1.15, 0.1, 0.32), (-12.85, BFY - 0.1, 2.33 - k * 0.75), slotm, bevel=0.01)
-box('ilink', (0.5, 0.1, 0.4), (-11.1, BFY - 0.08, 2.4), slotm, bevel=0.03)
-GX0, GX1 = -8.75, 9.9
-box('grille_bg', (GX1 - GX0, 0.05, 2.3), ((GX0 + GX1) / 2, BFY - 0.01, 1.7), groove, bevel=0)
-for k in range(9):
-    box(f'slat{k}', (GX1 - GX0, 0.12, 0.1), ((GX0 + GX1) / 2, BFY - 0.05, 0.7 + k * 0.25), base_m, bevel=0)
+    box(f'usb{k}', (1.35, 0.1, 0.55), (-12.85, BFY - 0.08, bz(2.08 - k * 0.68)), mat('usbmetal', srgb('#A4A7AE'), 0.3, metal=0.8), bevel=0.02)
+    box(f'usbi{k}', (1.15, 0.1, 0.32), (-12.85, BFY - 0.1, bz(2.06 - k * 0.68)), slotm, bevel=0.01)
+box('ilinkf', (0.62, 0.1, 0.72), (-11.35, BFY - 0.07, bz(1.9)), mat('usbmetal', srgb('#A4A7AE'), 0.3, metal=0.8), bevel=0.04)
+box('ilink', (0.44, 0.1, 0.5), (-11.35, BFY - 0.1, bz(1.92)), slotm, bevel=0.03)
+GX0, GX1 = -8.75, 9.4
+box('grille_bg', (GX1 - GX0, 0.05, 2.3 * (ZB - ZL) / ZB), ((GX0 + GX1) / 2, BFY - 0.01, bz(1.7)), groove, bevel=0)
+for k in range(7):
+    box(f'slat{k}', (GX1 - GX0, 0.12, 0.13), ((GX0 + GX1) / 2, BFY - 0.05, bz(0.6 + k * 0.36)), base_m, bevel=0)
 for k in range(15):
-    box(f'div{k}', (0.12, 0.14, 2.3), (GX0 + k * (GX1 - GX0) / 14, BFY - 0.06, 1.7), base_m, bevel=0)
+    box(f'div{k}', (0.12, 0.14, 2.3 * (ZB - ZL) / ZB), (GX0 + k * (GX1 - GX0) / 14, BFY - 0.06, bz(1.7)), base_m, bevel=0)
 # Top: PS2 line logo (reads along the depth so it is upright when the console stands) and the name.
 def mixc(a, b, t):
     ca, cb = srgb(a), srgb(b); return tuple(ca[i] + (cb[i] - ca[i]) * t for i in range(3))
@@ -88,10 +91,12 @@ root = bpy.data.objects.new('root', None); bpy.context.collection.objects.link(r
 for o in list(sc.objects):
     if o is not root and o.parent is None and o.type in ('MESH', 'FONT', 'CURVE'): o.parent = root
 root.scale = (1, SY, SZ)
+ZO = -ZL * SZ                   # lift so the base still stands on z=0
+root.location.z = ZO
 # Printing lifted from the photo (world coordinates, after the squash).
-ZTOP, FYW = 7.8 * SZ + 0.011, fy * SY - 0.012
+ZTOP, FYW = 7.8 * SZ + ZO + 0.011, fy * SY - 0.012
 def dtop(n, x0, x1, y0, y1, ink=None): decal(n, [(x0, y1, ZTOP), (x1, y1, ZTOP), (x1, y0, ZTOP), (x0, y0, ZTOP)], os.path.abspath(f'decals/ps2_{n}.png'), ink=ink, rough=0.3)
-def dfront(n, x0, x1, z0, z1, ink=None): decal(n, [(x0, FYW, z1), (x1, FYW, z1), (x1, FYW, z0), (x0, FYW, z0)], os.path.abspath(f'decals/ps2_{n}.png'), ink=ink)
+def dfront(n, x0, x1, z0, z1, ink=None): z0 += ZO; z1 += ZO; decal(n, [(x0, FYW, z1), (x1, FYW, z1), (x1, FYW, z0), (x0, FYW, z0)], os.path.abspath(f'decals/ps2_{n}.png'), ink=ink)
 dtop('logo', 0.6, 3.2, -6.0, 6.5)
 dtop('name', -0.9, 0.3, -2.9, 3.3, ink='#0A0A0C')
 dfront('sony', 14.1, 14.6, 3.4, 5.75, ink='#C9CBD2')
