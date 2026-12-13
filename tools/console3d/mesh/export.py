@@ -232,7 +232,7 @@ lv = np.array([l.vertex_index for l in me.loops])
 np.add.at(vn, lv, lo_cn); vn /= np.maximum(1e-9, np.linalg.norm(vn, axis=1))[:, None]
 rng = np.random.default_rng(7); NR = int(os.environ.get('AORAYS', '40'))
 dirs = rng.normal(size=(NR, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
-dist = size * 0.07; eps = size * 0.002
+dist = size * 0.07; eps = size * 0.002; dmin = size * 0.012   # hits closer than dmin: stacked/coincident shells, not shadow
 ao_v = np.ones(nv)
 for i, v in enumerate(me.vertices):
     # decimation pulls convex edges inside the full surface: start the rays from the full surface
@@ -246,7 +246,7 @@ for i, v in enumerate(me.vertices):
         if c <= 0: d = -d; c = -c
         hit = bvh.ray_cast(o, Vector(d), dist)
         tot += c
-        if hit[0] is not None: occ += c * (1 - hit[3] / dist) ** 0.5
+        if hit[0] is not None and hit[3] > dmin: occ += c * (1 - hit[3] / dist) ** 0.5
     ao_v[i] = 1 - occ / max(tot, 1e-9)
 print('ao mean', round(float(ao_v.mean()), 3), 'min', round(float(ao_v.min()), 3))
 ao_corner = ao_v[lv].astype(np.float32)

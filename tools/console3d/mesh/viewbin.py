@@ -10,8 +10,12 @@ T = np.frombuffer(d, it, nt, o)
 P = V['p'] / 32767.0; N = V['n'] / 127.0; AO = V['ao'] / 255.0
 yaw = math.radians(float(sys.argv[3]) if len(sys.argv) > 3 else -26); el = math.radians(float(sys.argv[4]) if len(sys.argv) > 4 else 22)
 mode = sys.argv[5] if len(sys.argv) > 5 else 'l'
+import os; CULL = os.environ.get('CULL') == '1'
 Ry = np.array([[math.cos(yaw), 0, math.sin(yaw)], [0, 1, 0], [-math.sin(yaw), 0, math.cos(yaw)]])
 Rx = np.array([[1, 0, 0], [0, math.cos(el), -math.sin(el)], [0, math.sin(el), math.cos(el)]])
+UV = V['uv'] / 65535.0
+if mode == 't':
+    TEX = np.load(sys.argv[1].replace('.bin', '_tex.npy')) / 255.0; TH, TW = TEX.shape[:2]
 M = Rx @ Ry; Q = P @ M.T; NN = N @ M.T
 S = 640; sx = (Q[:, 0] * 0.45 + 0.5) * S; sy = (0.5 - Q[:, 1] * 0.45) * S; z = Q[:, 2]
 img = np.zeros((S, S, 3)); zb = np.full((S, S), -9.0)
@@ -22,6 +26,7 @@ for a, b, c in T['i']:
     if x1 <= x0 or y1 <= y0: continue
     den = (ys[1] - ys[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (ys[0] - ys[2])
     if abs(den) < 1e-9: continue
+    if CULL and den > 0: continue
     gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
     w0 = ((ys[1] - ys[2]) * (gx - xs[2]) + (xs[2] - xs[1]) * (gy - ys[2])) / den
     w1 = ((ys[2] - ys[0]) * (gx - xs[2]) + (xs[0] - xs[2]) * (gy - ys[2])) / den
@@ -33,6 +38,10 @@ for a, b, c in T['i']:
     n = w0[..., None] * NN[a] + w1[..., None] * NN[b] + w2[..., None] * NN[c]
     n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9
     if mode == 'n': col = n * 0.5 + 0.5
+    elif mode == 't':
+        uvv = w0[..., None] * UV[a] + w1[..., None] * UV[b] + w2[..., None] * UV[c]
+        tx = np.clip((uvv[..., 0] * TW).astype(int), 0, TW - 1); ty = np.clip((uvv[..., 1] * TH).astype(int), 0, TH - 1)
+        col = TEX[ty, tx] * (0.35 + 0.65 * np.clip(n @ L, 0, 1))[..., None]
     elif mode == 'ao': col = np.repeat((w0 * AO[a] + w1 * AO[b] + w2 * AO[c])[..., None], 3, -1)
     else: col = np.repeat((0.15 + 0.85 * np.clip(n @ L, 0, 1))[..., None], 3, -1)
     sub[m] = zz[m]; img[y0:y1, x0:x1][m] = col[m]
