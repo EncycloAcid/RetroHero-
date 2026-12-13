@@ -39,7 +39,7 @@ object ConsoleArt {
         R.drawable.console_gc, R.drawable.console_gc_body, R.drawable.console_gc_lid, R.drawable.console_gc_closed -> 246f
         R.drawable.console_gbc -> 180f
         R.drawable.console_gba -> 226f
-        R.drawable.console_3ds -> 196f
+        R.drawable.console_3ds -> 199f
         else -> null
     }
 

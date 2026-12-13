@@ -1063,17 +1063,17 @@ private fun Ds3dsPhotoSlot1Stage(
     val is3ds = hwSpec.systemId == "3ds"
     val photo = rememberConsolePhoto(if (is3ds) R.drawable.console_3ds else R.drawable.console_nds)
 
-    // Real photos of the open consoles (Evan-Amos, public domain): 3DS Aqua Blue (720x652) and
-    // DS Lite (720x598). The game-card slot is on the back edge, under the hinge, so from the
+    // 3D model renders of the open consoles: 3DS Aqua Blue (720x652) and DS Lite (720x674, lid
+    // opened to ~150 degrees). The game-card slot is on the back edge, under the hinge, so from the
     // front the card drops in behind the upper screen and is hidden once it's in.
-    val consoleW = if (is3ds) 290f else 300f
-    val consoleH = consoleW * (if (is3ds) 652f else 598f) / 720f
-    val consoleTopY = if (is3ds) 92f else 96f
+    val consoleW = if (is3ds) 290f else 276f
+    val consoleH = consoleW * (if (is3ds) 652f else 674f) / 720f
+    val consoleTopY = if (is3ds) 92f else 86f
     val slotCxFrac = if (is3ds) 0.47f else 0.52f
     val slotOffsetX = (slotCxFrac - 0.5f) * consoleW
     // Power LEDs: the 3DS one is on the front edge under POWER, the DS Lite's on the hinge's right end.
-    val ledXFrac = if (is3ds) 0.578f else 0.829f
-    val ledYFrac = if (is3ds) 0.937f else 0.580f
+    val ledXFrac = if (is3ds) 0.668f else 0.825f
+    val ledYFrac = if (is3ds) 0.950f else 0.578f
 
     val cardBox = DS_CARD_BOX
     val cardTopInset = cardBox * (1f - DS_CARD_FILL) * 0.5f
@@ -1884,7 +1884,7 @@ private fun PspPhotoRearUmdStage(
     frame: ConsoleInsertionFrame,
     modifier: Modifier = Modifier,
 ) {
-    // Real front photo of a PSP-1000 (Evan-Amos, public domain), straightened (720x325). The UMD
+    // 3D model render of a PSP-1000, straight on (720x325), screen off. The UMD
     // door is on the back, so from the front the disc drops in behind the console and is hidden
     // once it's loaded; the green POWER lamp then lights.
     val photo = rememberConsolePhoto(R.drawable.console_psp)
@@ -1937,7 +1937,7 @@ private fun PspPhotoRearUmdStage(
             if (photo != null) {
                 drawPhotoCentered(photo, left, top, cw, ch)
                 drawPhotoLedBloom(
-                    center = Offset(left + cw * 0.931f, top + ch * 0.649f),
+                    center = Offset(left + cw * 0.966f, top + ch * 0.632f),
                     color = Color(0xFF34EB6E),
                     glow = frame.ledGlow,
                     radiusPx = 2.6.dp.toPx(),

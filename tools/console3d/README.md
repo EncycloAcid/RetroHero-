@@ -265,34 +265,44 @@ The render is cropped to (34,98)-(1406,703) and scaled to 720x317.
 - **Card lip:** 0.123, at the front edge of the top.
 - **Screen glow rect:** (0.220, 0.233, 0.564, 0.637).
 
-## PSP-1000 (front photo)
+## 3DS, DS Lite and PSP-1000 (3D renders)
 
-`console_psp.webp` is Evan-Amos's photo `File:Psp-1000.jpg`, which is public domain, from
-Wikimedia Commons.
+Rendered from downloaded models with `LENS=50 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORLD=0.5 S=64`
+(PSP: `LENS=80`), framed to match the photos they replace.
 
-- **Cut-out:** flood-filled from the white border (min RGB ≥ 244), eroded by 1 px, then feathered
-  0.9 px.
-- **Upright:** rotated by 0.85 × the 12.3° top-edge slope.
-- **Size:** cropped to its alpha and scaled to 720x325.
+| Console | Model | Licence |
+|---|---|---|
+| 3DS (Aqua Blue) | "Nintendo 3DS" by Broeach8972, uid 3409850b12cb4b4ea662784e1d78eab7 | CC BY 4.0 |
+| DS Lite (Black) | "Nintendo DS Lite" by Cianon, uid ca529eb7208746e89b7a28fd2246659d | CC BY 4.0 |
+| PSP-1000 | "Sony PSP" by Ilya Ostrovsky (strov), uid dca89d10ec304d0cab76837750df7761 | CC BY 4.0 |
 
-None of the PSP models has an openable UMD door, and a closed back reads as a black slab. So the
-stage shows the front: the UMD drops in behind the console, which is where the back door is. The
-green POWER lamp is at (0.931, 0.649). The old body and door layers are gone.
+**3DS:** `UNIT=1 ROTZ=180 PYHOOK=hooks/tint.py`, fitted to the old photo's mask (az 20, el 52).
 
-## 3DS and DS Lite (front photos)
+- `HIDE="Touchpen,=Object_21,...,=Object_37"` drops the duplicate shells that darkened the top
+  screen.
+- `MOVEOBJ="Object_12:0.69:0.70:0,Object_13:-0.69:-0.70:0"` puts two swapped parts back.
+- `TINT="$(cat recipes/3ds_tint.txt)"` shifts the body to Aqua Blue.
+- The render is 720x652. The power LED is at (0.668, 0.950), on the front edge under POWER.
+  The stock hue is 199.
 
-These are Evan-Amos's public-domain photos from Wikimedia Commons, cropped to their alpha and
-scaled to 720 wide:
+**DS Lite:** `UNIT=0.1 CAM=22,52,100`. The lid is opened 40° wider to about 150° with
+`ROTOBJ="Clamshell:0:19:18:x:-40,Glass:0:19:18:x:-40"`.
 
-- `console_3ds.webp` (720x652) from `File:Nintendo-3DS-AquaOpen.png`. Its stock hue is 196.
-- `console_nds.webp` (720x598) from `File:Nintendo-DS-Lite-Black-Open.png`. This replaces the
-  white DS Lite back render above.
+- In a copy of the model, the two screen images in `03_-_Default_baseColor` (x 1622-2007,
+  y 1474-2019) are filled with off-LCD grey (118,120,116), and the emissive map is blanked.
+- The render is 720x674. The power LED is at (0.825, 0.578), on the hinge's right end.
 
-The game-card slot is on the back edge under the hinge. The stage shows the open console from
-the front, and the card drops in behind the upper screen. The power LEDs are at:
+**PSP:** `UNIT=1 HIDE=ground CAM=4.2,23.3,49.6`, straight on.
 
-- 3DS: (0.578, 0.937), on the front edge under POWER.
-- DS Lite: (0.829, 0.580), at the hinge's right end.
+- In a copy of the model, the XMB screen in `sony_psp_baseColor` (x 41-1628, y 1520-2407) is
+  filled near-black. The same island gets a flat normal and an even roughness (G=40) so the
+  glass doesn't look smudged, and the emissive map is blanked.
+- The render is 720x325. The POWER lamp is at (0.966, 0.632).
+
+`hooks/tint.py` holds the `TINT` and `MOVEOBJ` options and then runs `fix_ior.py`.
+
+In the app, the card or UMD drops in behind the console and is hidden once it's in: the
+DS/3DS card behind the upper screen, the UMD behind the PSP, where its back door is.
 
 ## GameCube (DOL-001)
 
