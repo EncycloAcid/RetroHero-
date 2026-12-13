@@ -26,6 +26,9 @@ internal object RealConsoleMesh {
     fun available(context: Context, console: String): Boolean =
         console !in missing && runCatching { context.assets.list("console3d")?.contains("$console.bin") == true }.getOrDefault(false)
 
+    /** Source models whose faces are wound inconsistently. */
+    private val DOUBLE_SIDED = setOf("wii")
+
     fun load(context: Context, console: String, procedural: ConsoleMesh3d?): ConsoleMesh3d? {
         cache.get(console)?.let { return it }
         if (console in missing) return null
@@ -41,7 +44,7 @@ internal object RealConsoleMesh {
                 m.recycle()
                 if (tex != null && m.width == tex.width && m.height == tex.height) BooleanArray(px.size) { (px[it] shr 8 and 255) > 127 } else null
             }
-            parse(bytes, tex, procedural, stockHueFor(console), mask)
+            parse(bytes, tex, procedural, stockHueFor(console), mask, console in DOUBLE_SIDED)
         }.getOrNull()
         if (mesh == null) { missing += console; return null }
         cache.put(console, mesh)
@@ -59,7 +62,7 @@ internal object RealConsoleMesh {
         else -> null
     }
 
-    fun parse(bytes: ByteArray, texture: Bitmap?, procedural: ConsoleMesh3d?, stockHue: Float?, shellMask: BooleanArray? = null): ConsoleMesh3d {
+    fun parse(bytes: ByteArray, texture: Bitmap?, procedural: ConsoleMesh3d?, stockHue: Float?, shellMask: BooleanArray? = null, doubleSided: Boolean = false): ConsoleMesh3d {
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val magic = ByteArray(4).also { b.get(it) }
         require(String(magic) == "RHM1") { "not a RetroHero mesh" }
@@ -122,6 +125,7 @@ internal object RealConsoleMesh {
             matTextured = BooleanArray(nm) { mats[it].second },
             stockHue = stockHue,
             shellMask = shellMask,
+            doubleSided = doubleSided,
         )
     }
 }

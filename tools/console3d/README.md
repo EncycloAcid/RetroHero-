@@ -553,3 +553,39 @@ All of them use one camera. `lidr/pack.py` crops them alike to 720 wide, giving 
 3. Once the lid starts to close, the body plus the rendered lid frames.
 
 While the lid is higher than the camera's elevation, it stands behind the disc. Below that, it passes in front of the disc.
+
+## Real 3D meshes in the app (`mesh/`)
+
+The 3D stage draws real, textured meshes made from the same Blender scenes, instead of
+procedural boxes. Each console ships `app/src/main/assets/console3d/<id>.bin` (RHM1 mesh),
+`<id>.webp` (baked colour) and `<id>_mask.png` (which texels are shell plastic, for edition
+repaints).
+
+1. `mesh/blends.sh <id>` saves a closed-lid `.blend` per console to `mesh/bl/`.
+2. `mesh/exportall.sh <id>...` runs `mesh/export.py` on each one:
+   - it decimates to a triangle budget (`TRIS`), and
+   - samples the full model's own corner normals;
+   - it bakes diffuse colour into a smart-UV texture (`TEX`), and
+   - casts per-vertex AO rays against the full model;
+   - it splits the lid into part 1 with a hinge joint (`PARTFILE`, `JOINTS`).
+   - Options for dense models:
+     - `PLANAR=deg` merges near-flat faces first.
+     - `BUDGET=sqrt` gives each part triangles in proportion to the square root of its count, so a dense part can't starve the shell.
+     - `NODEC=name,...` keeps named parts undecimated.
+     - The GameCube uses all three.
+3. `mesh/install.py <id>...` copies the files into the app's assets.
+4. `mesh/viewbin.py` is a numpy reference renderer for a `.bin`. `mesh/dims.py` checks
+   the width : depth : height ratios against published sizes.
+
+The proportions were checked against [dimensions.com](https://www.dimensions.com),
+[Wikipedia](https://en.wikipedia.org/wiki/Wii) and
+[Nintendo's Wii U spec page](https://www.nintendo.co.jp/wiiu/hardware/specs/index.html).
+Every checked console is within 7%, except that the GameCube's carry handle adds depth
+beyond the published size.
+
+### Wii and Wii U
+
+- "Nintendo Wii (RVL-001)" by Djsigksj on Sketchfab (uid 84d7958819f34ab6ad4d30dbbaed11c3),
+  licence CC BY 4.0. Its faces are wound inconsistently, so the app draws it double-sided.
+- "Nintendo Wii U" by joshuagoldenburgh on Sketchfab (uid 2b1d5f3a3c1e4ee59cd40d50ba1e2922),
+  licence CC BY 4.0. It is exported with `ENGROTY=-90`.

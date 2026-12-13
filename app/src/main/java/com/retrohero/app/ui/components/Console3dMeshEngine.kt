@@ -163,6 +163,8 @@ internal class ConsoleMesh3d(
     val stockHue: Float? = null,
     /** Per texel of [texture]: part of the plastic shell (editions repaint only these). */
     val shellMask: BooleanArray? = null,
+    /** Draw back faces too (source models with mixed winding). */
+    val doubleSided: Boolean = false,
 ) {
     val vertexCount: Int get() = vx.size
     val triCount: Int get() = triA.size
@@ -1237,6 +1239,7 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
     private var iw = FloatArray(4096)
 
     // Current real-model texture (recoloured for the edition), sampled per pixel.
+    private var doubleSided = false
     private var texKey: Any? = null
     private var texPx: IntArray? = null
     private var texW = 0
@@ -1275,6 +1278,7 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
     ): Bitmap {
         pixels.fill(0)
         zBuf.fill(-1e9f)
+        doubleSided = mesh.doubleSided
 
         val vc = mesh.vertexCount
         if (tx.size < vc) {
@@ -1551,6 +1555,7 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         mat: Int,
         aoArr: FloatArray,
         alphaBlend: Boolean,
+        flip: Boolean = false,
     ) {
         val x0 = sx[i0]; val y0 = sy[i0]
         val x1 = sx[i1]; val y1 = sy[i1]
@@ -1558,7 +1563,12 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
 
         // Screen-space signed area (CCW in Y-up becomes CW in Y-down screen space => area < 0 is front-facing)
         val area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0)
-        if (area >= -0.05f) return // Backface cull!
+        if (area >= -0.05f) {
+            // Real scanned models are not always wound consistently: draw their back faces too,
+            // lit from the side the camera sees.
+            if (doubleSided && !flip && area > 0.05f) rasterizeTriangle(i0, i2, i1, mat, aoArr, alphaBlend, flip = true)
+            return // Backface cull!
+        }
 
         val invArea = 1f / area
         val minX = max(0, min(x0, min(x1, x2)).toInt())
@@ -1631,6 +1641,7 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
                         var nnz = l0 * nz0 + l1 * nz1 + l2 * nz2
                         val invN = 1f / sqrt(nnx * nnx + nny * nny + nnz * nnz).coerceAtLeast(1e-6f)
                         nnx *= invN; nny *= invN; nnz *= invN
+                        if (flip) { nnx = -nnx; nny = -nny; nnz = -nnz }
 
                         val occ = l0 * ao0 + l1 * ao1 + l2 * ao2
                         var pr = br; var pg = bg; var pb = bb

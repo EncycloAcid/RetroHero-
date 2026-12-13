@@ -102,18 +102,47 @@ def mat_params(m):
     return dict(rgb=srgb, rough=float(rough), metal=float(metal), coat=float(coat), emit=float(emit), textured=textured)
 
 # ---- low poly (LO): decimate each part, keep the original material per face ----------------------
+PLANAR = float(os.environ.get('PLANAR', '0'))   # degrees: merge near-flat faces first (dense CAD-like shells)
+def planar_copy(o):
+    me = o.data.copy()
+    if PLANAR <= 0 or len(me.polygons) <= 40: return me
+    tmp = new_obj('PL_tmp', me)
+    d = tmp.modifiers.new('pl', 'DECIMATE'); d.decimate_type = 'DISSOLVE'; d.angle_limit = math.radians(PLANAR)
+    d.delimit = {'MATERIAL'}
+    bpy.context.view_layer.update()
+    nm = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bm = bmesh.new(); bm.from_mesh(nm); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(nm); bm.free()
+    bpy.data.objects.remove(tmp)
+    return nm
+lo_src = {id(o): planar_copy(o) for o, _, _ in hi_parts}
 total_hi = sum(len(o.data.polygons) for o, _, _ in hi_parts)
-tri_hi = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o, _, _ in hi_parts)
+tri_hi = sum(sum(len(p.vertices) - 2 for p in lo_src[id(o)].polygons) for o, _, _ in hi_parts)
 ratio = min(1.0, TRIS / max(1, tri_hi))
+for n_, src_ in sorted(((len(lo_src[id(o)].polygons), s_) for o, _, s_ in hi_parts), reverse=True)[:12]: print('  part', src_, n_)
+# BUDGET=sqrt: parts get triangles ~ sqrt(their count), so one dense part can't starve the shell
+part_ratio = {}
+NODEC = set(filter(None, os.environ.get('NODEC', '').split(',')))   # parts kept at full (planar) detail
+if os.environ.get('BUDGET') == 'sqrt' and tri_hi > TRIS:
+    ns = {id(o): max(1, len(lo_src[id(o)].polygons)) for o, _, _ in hi_parts}
+    lo_k, hi_k = 0.0, float(TRIS)
+    for _ in range(60):
+        k = (lo_k + hi_k) / 2
+        if sum(min(n, k * math.sqrt(n)) for n in ns.values()) > TRIS: hi_k = k
+        else: lo_k = k
+    part_ratio = {i: min(1.0, lo_k * math.sqrt(n) / n) for i, n in ns.items()}
+    print('sqrt budget k', round(lo_k, 2))
+if os.environ.get('COUNTONLY'): sys.exit(0)
 print('HI tris', tri_hi, 'ratio', round(ratio, 4))
 lo_objs = []
 all_mats = []
 for o, pid, src in hi_parts:
     if src.startswith('decal') and len(o.data.polygons) <= 2: continue     # printed decal planes: bake only
-    me = o.data.copy(); lo = new_obj('LO_' + src, me)
+    me = lo_src[id(o)]; lo = new_obj('LO_' + src, me)
     bpy.context.view_layer.objects.active = lo
-    if ratio < 0.999 and len(me.polygons) > 40:
-        d = lo.modifiers.new('dec', 'DECIMATE'); d.ratio = ratio; d.use_collapse_triangulate = True
+    r_ = part_ratio.get(id(o), ratio)
+    if src in NODEC: r_ = 1.0
+    if r_ < 0.999 and len(me.polygons) > 40:
+        d = lo.modifiers.new('dec', 'DECIMATE'); d.ratio = r_; d.use_collapse_triangulate = True
         bpy.context.view_layer.update()
         nm = bpy.data.meshes.new_from_object(lo.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         lo.modifiers.clear(); lo.data = nm
@@ -246,7 +275,8 @@ for i, v in enumerate(me.vertices):
         if c <= 0: d = -d; c = -c
         hit = bvh.ray_cast(o, Vector(d), dist)
         tot += c
-        if hit[0] is not None and hit[3] > dmin: occ += c * (1 - hit[3] / dist) ** 0.5
+        # (a hit on a surface's back is a shell stacked over this one, not something casting shadow)
+        if hit[0] is not None and hit[3] > dmin and float(np.dot(d, hit[1][:])) < 0: occ += c * (1 - hit[3] / dist) ** 0.5
     ao_v[i] = 1 - occ / max(tot, 1e-9)
 print('ao mean', round(float(ao_v.mean()), 3), 'min', round(float(ao_v.min()), 3))
 ao_corner = ao_v[lv].astype(np.float32)
@@ -264,10 +294,18 @@ co = np.array([v for vv in me.vertices for v in vv.co], np.float32).reshape(-1, 
 emat = [d.value for d in me.attributes['emat'].data]; epart = [d.value for d in me.attributes['epart'].data]
 def eng(p): return (p[0], p[2], -p[1])
 P = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)
+# ENGROTY=deg turns the model about the vertical so its front faces the viewer (+Z)
+_ry = math.radians(float(os.environ.get('ENGROTY', '0')))
+RY = np.array([[math.cos(_ry), 0, math.sin(_ry)], [0, 1, 0], [-math.sin(_ry), 0, math.cos(_ry)]])
+P = P @ RY.T
 lo_, hi_ = P.min(0), P.max(0); C = (lo_ + hi_) / 2
 R = float(np.sqrt(((P - C) ** 2).sum(1)).max())
+# decimation can leave a stray spike: drop triangles reaching outside the full model's box
+hlo = hpos.min(0) - size * 0.01; hhi = hpos.max(0) + size * 0.01
+inbox = ((co >= hlo) & (co <= hhi)).all(1)
 verts = {}; vlist = []; tris = []
 for poly in me.polygons:
+    if not all(inbox[me.loops[li].vertex_index] for li in poly.loop_indices): continue
     idx = []
     for li in poly.loop_indices:
         vi = me.loops[li].vertex_index; n = cn[li]; t = uvs[li]
@@ -276,7 +314,7 @@ for poly in me.polygons:
         if k is None:
             k = len(vlist); verts[key] = k
             q = (P[vi] - C) / R
-            vlist.append((q, (n[0], n[2], -n[1]), (t[0], 1 - t[1]), ao_corner[li], epart[poly.index]))
+            vlist.append((q, tuple(RY @ np.array((n[0], n[2], -n[1]))), (t[0], 1 - t[1]), ao_corner[li], epart[poly.index]))
         idx.append(k)
     tris.append((idx[0], idx[1], idx[2], max(0, emat[poly.index]), epart[poly.index]))
 # moving parts (lids, doors) are seen from inside when open: give them a back side
