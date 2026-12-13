@@ -389,6 +389,19 @@ gives the slot centre and lip and the lamp position as fractions of the 720-wide
   - Settings: `UNIT=100 HIDE="cable,card,cartridge,control_pad,floor" CAM=24,35.5,172`.
   - Layout: slot (0.68, 0.20), lamp (0.115, 0.465).
 
+## Atari Lynx (3D render)
+
+`console_lynx.webp` (720x447) comes from "Atari Lynx" by theprixstudios, uid
+19163d8c9a464eda85977f245b3e6525 (Sketchfab, CC BY 4.0). This is the first model; the old
+picture was a Lynx II.
+
+The model stands upright with its face toward -y. `hooks/rotroot.py` with `ROOTRX=-90` lays it
+on its back and puts it back on the floor. `DARKGLASS=Screen_geo_AtariLynx_mat_0` swaps the worn
+screen texture for dark glass.
+
+- **Settings:** `UNIT=100 LENS=50 CAM=14,52,136` with a zero mask.
+- **Layout:** slot (0.70, 0.28) on the back edge right of centre, lamp (0.31, 0.335) by ON.
+
 ## GameCube (DOL-001)
 
 - **Model:** "Gamecube With Controller" by ZodaSG on Sketchfab

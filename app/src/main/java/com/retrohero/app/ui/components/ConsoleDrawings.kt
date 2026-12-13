@@ -49,7 +49,7 @@ object ConsoleDrawings {
         "gg" -> DrawnConsoleLayout(436, 0.50f, 0.05f, 0.28f, 0.30f, 112f, 100f)
         "32x" -> DrawnConsoleLayout(569, 0.50f, 0.10f, 0.20f, 0.66f, 150f, 134f)
         "vb" -> DrawnConsoleLayout(670, 0.50f, 0.06f, 0.16f, 0.22f, 120f, 120f)
-        "lynx" -> DrawnConsoleLayout(447, 0.73f, 0.09f, 0.30f, 0.12f, 104f, 96f)
+        "lynx" -> DrawnConsoleLayout(447, 0.70f, 0.28f, 0.31f, 0.335f, 104f, 96f)
         "ngp" -> DrawnConsoleLayout(511, 0.50f, 0.05f, 0.30f, 0.14f, 100f, 90f)
         "ws" -> DrawnConsoleLayout(509, 0.50f, 0.07f, 0.75f, 0.62f, 104f, 92f)
         "pce" -> DrawnConsoleLayout(453, 0.48f, 0.45f, 0.12f, 0.62f, 96f, 92f)
