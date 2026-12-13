@@ -111,3 +111,12 @@ def grille(prefix, x0, x1, y0, y1, z, n, material, along='x', depth=0.1, slot=0.
         t = (i + 0.5) / n
         if along == 'x': box(f'{prefix}{i}', (x1 - x0, slot, depth), ((x0 + x1) / 2, y0 + (y1 - y0) * t, z), material, bevel=0.03, segs=2)
         else: box(f'{prefix}{i}', (slot, y1 - y0, depth), (x0 + (x1 - x0) * t, (y0 + y1) / 2, z), material, bevel=0.03, segs=2)
+
+def checkmat(name, a, b, scale, rough=0.45, coat=0.1):
+    """Two-colour fine checker (carbon / dotted plastic look), scale = cells per object unit."""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree
+    bs = nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value = rough; bs.inputs['Coat Weight'].default_value = coat
+    tc = nt.nodes.new('ShaderNodeTexCoord'); ck = nt.nodes.new('ShaderNodeTexChecker'); ck.inputs['Scale'].default_value = scale
+    ck.inputs['Color1'].default_value = (*srgb(a), 1); ck.inputs['Color2'].default_value = (*srgb(b), 1)
+    nt.links.new(tc.outputs['Object'], ck.inputs['Vector']); nt.links.new(ck.outputs['Color'], bs.inputs['Base Color'])
+    return m

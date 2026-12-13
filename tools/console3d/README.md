@@ -402,7 +402,7 @@ screen texture for dark glass.
 - **Settings:** `UNIT=100 LENS=50 CAM=14,52,136` with a zero mask.
 - **Layout:** slot (0.70, 0.28) on the back edge right of centre, lamp (0.31, 0.335) by ON.
 
-## Built from scratch: PC Engine, Neo Geo AES, Atari 7800, ColecoVision
+## Built from scratch: PC Engine, Neo Geo AES, Atari 7800, ColecoVision, Jaguar, Game Gear, Neo Geo Pocket Color, WonderSwan, 32X
 
 No downloadable 3D model of these consoles exists. Sketchfab, CGTrader, TurboSquid, Free3D and
 yeggi were all searched. So each one is built in Blender from measurements and reference photos,
@@ -418,6 +418,19 @@ Run one as `FONTS_DIR=fonts S=64 RX=.. RY=.. FIT=<zero mask> CAM=az,el,dist OUT=
 | `neogeo` (AES) | 32.5 x 23.7 x 6 | 30,34,90 | 720x462 | (0.55, 0.29) | power knob (0.18, 0.32) |
 | `atari7800` | 32 x 23.5 x 5.8 | 26,36,95 | 720x526 | (0.53, 0.36) | power (0.088, 0.477) |
 | `coleco` | 36 x 21 x 5.6 | 31,34,150 with `WORLD=0.45` | 720x376 | (0.54, 0.53) | power (0.40, 0.475) |
+| `jaguar` | 25 x 24 x 6.5 | 32,30,80 | 720x424 | (0.585, 0.205) | power button (0.337, 0.653) |
+| `gg` (Game Gear, face up) | 21 x 11 x 3.2 | 6,62,86 | 720x436 | top edge (0.524, 0.10) | POWER lamp (0.288, 0.277) |
+| `ngp` (Pocket Color, carbon) | 13 x 8.7 x 2.5 | 18,50,80 | 720x511 | top edge (0.61, 0.135) | (0.314, 0.094) |
+| `ws` (WonderSwan, smoke) | 12.1 x 7.4 x 2.3 | 14,55,70 | 720x509 | top edge (0.608, 0.139) | (0.75, 0.62) |
+
+The handhelds lie face up with +y as the top edge, where the cartridge goes. `checkmat` gives
+the Pocket Color its carbon dot pattern.
+
+**32X:** `hooks/s32x.py` builds the 32X in the cartridge slot of zerescas's Genesis Model 2
+(the same base as the Sega CD). The parts are a stem in the slot, a lofted mushroom cap, and a
+ridge with the top slot and the GENESIS 32X badge. Run it as `GLTF=genesis_2 UNIT=0.0448
+HIDE="Cap 1,Cap 2" PYHOOK=hooks/s32x.py CAM=22,36,110` with a zero mask. The crop is 720x569,
+the slot is at (0.58, 0.134), and the Genesis power lamp is at (0.186, 0.61).
 
 `recipes/circ.py` with root `0,0,0,1` projects the slot centre and the lamp. The scripts work in
 world cm.
