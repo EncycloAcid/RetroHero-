@@ -259,6 +259,7 @@ internal data class Console3dProfile(
                     releaseYear = 2004, mediaLabel = "UMD Disc", isHandheld = true, depthRatio = 0.10f,
                     shellRimArgb = 0xFF1D2028.toInt(),
                     rearPorts = listOf(ConsoleRearPort.UMD_RING, ConsoleRearPort.BATTERY_DOOR),
+                    openPhotoRes = R.drawable.console_psp_rear_open,
                     ledNormalized = Offset(0.966f, 0.632f), ledColor = Color(0xFF34EB6E),
                 )
                 "genesis" -> Console3dProfile(

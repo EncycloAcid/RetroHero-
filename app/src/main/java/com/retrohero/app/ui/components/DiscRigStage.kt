@@ -317,21 +317,18 @@ private fun drawDiscLayer(
 private fun DrawScope.drawLidFrame(strip: ImageBitmap, rig: DiscRig, left: Float, top: Float, s: Float, lidOpen: Float) {
     val count = 7
     val t = (1f - lidOpen.coerceIn(0f, 1f)) * (count - 1)
-    val i0 = t.toInt().coerceIn(0, count - 1)
-    val i1 = (i0 + 1).coerceAtMost(count - 1)
-    val frac = t - i0
+    val idx = t.roundToInt().coerceIn(0, count - 1)
     val fh = strip.height / count
     val f = rig.lidFrame
     val dst = IntOffset((left + f[0] * s).roundToInt(), (top + f[1] * s).roundToInt())
     val dstSize = IntSize((f[2] * s).roundToInt(), (f[3] * s).roundToInt())
-    fun frame(i: Int, a: Float) = drawImage(strip, srcOffset = IntOffset(0, i * fh), srcSize = IntSize(strip.width, fh), dstOffset = dst, dstSize = dstSize, alpha = a)
-    if (frac < 0.5f) {
-        frame(i0, 1f)
-        if (frac > 0.02f && i1 != i0) frame(i1, frac * 2f * 0.9f)
-    } else {
-        frame(i1, 1f)
-        frame(i0, (1f - frac) * 2f * 0.9f)
-    }
+    drawImage(
+        image = strip,
+        srcOffset = IntOffset(0, idx * fh),
+        srcSize = IntSize(strip.width, fh),
+        dstOffset = dst,
+        dstSize = dstSize,
+    )
 }
 
 private fun DrawScope.drawDiscRigLed(at: Offset, hwSpec: ConsoleHardwareSpec, frame: ConsoleInsertionFrame) {

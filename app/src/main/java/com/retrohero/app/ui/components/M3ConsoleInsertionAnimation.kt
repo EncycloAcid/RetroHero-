@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.runtime.CompositionLocalProvider
 import com.retrohero.app.data.ConsoleEdition
 import com.retrohero.app.data.ConsoleEditions
@@ -578,16 +579,18 @@ object ConsoleInsertionMath {
             }
 
             ConsoleLoaderKind.DISC_SLIDE_TRAY -> {
-                val dropT = easeInOutCubic((p - 0.06f) / 0.34f)
-                val seated = p >= 0.40f
+                val trayOpenT = easeOutCubic(p / 0.16f)
+                val dropT = easeInOutCubic((p - 0.12f) / 0.30f)
+                val seated = p >= 0.42f
                 val retractT = easeInOutCubic((p - 0.44f) / 0.34f)
-                val spinT = clamp01((p - 0.40f) / 0.60f)
-                val ledGlow = smoothStep((p - 0.72f) / 0.18f)
+                val spinT = clamp01((p - 0.42f) / 0.58f)
+                val ledGlow = smoothStep((p - 0.74f) / 0.16f)
                 val bootFlash = smoothStep((p - 0.88f) / 0.12f)
                 val status = when {
-                    p < 0.42f -> spec.insertVerb + "…"
-                    p < 0.78f -> "Retracting motorized disc tray…"
-                    else -> "Powering on ${spec.consoleLabel}…"
+                    p < 0.16f -> "Opening motorized disc tray…"
+                    p < 0.44f -> spec.insertVerb + "…"
+                    p < 0.78f -> "Closing motorized disc tray…"
+                    else -> "Booting ${spec.consoleLabel}…"
                 }
                 ConsoleInsertionFrame(
                     insertDepth = dropT,
@@ -595,7 +598,7 @@ object ConsoleInsertionMath {
                     mediaPitchDeg = 0f,
                     discSpinDeg = spinT * spinT * 760f,
                     lidOpen = 0f,
-                    trayOut = 1f - retractT,
+                    trayOut = (trayOpenT * (1f - retractT)).coerceIn(0f, 1f),
                     latchMotion = 0f,
                     consoleBounceDp = 0f,
                     ledGlow = ledGlow,
@@ -790,7 +793,7 @@ internal fun M3ConsoleInsertionDialog(
         }
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 1380, easing = LinearEasing),
+            animationSpec = tween(durationMillis = 1560, easing = LinearEasing),
         )
         finishAndLaunch()
     }
@@ -1039,20 +1042,27 @@ private fun ConsoleInsertionStageBody(
             }
         }
 
-        // Crisp CRT/LCD boot flash right as the console powers on
+        // Authentic console-to-game-screen power-on beam & CRT/LCD boot transition!
         if (frame.bootFlash > 0.01f) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .alpha(frame.bootFlash * 0.68f)
-                    .background(
-                        Brush.radialGradient(
-                            0.0f to Color.White,
-                            0.65f to cs.primaryContainer.copy(alpha = 0.65f),
-                            1.0f to Color.Transparent,
-                        ),
+            val t = frame.bootFlash.coerceIn(0f, 1f)
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(Color.Black.copy(alpha = (t * 0.85f).coerceIn(0f, 0.85f)))
+                val beamH = (4.dp.toPx() + size.height * t * t * 1.15f).coerceAtMost(size.height)
+                val beamW = (size.width * (0.35f + t * 0.65f)).coerceAtMost(size.width)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.32f to hwSpec.accentColor.copy(alpha = 0.45f * t),
+                        0.50f to Color.White.copy(alpha = (0.88f * t).coerceIn(0f, 0.92f)),
+                        0.68f to hwSpec.accentColor.copy(alpha = 0.45f * t),
+                        1f to Color.Transparent,
+                        startY = size.height * 0.5f - beamH * 0.5f,
+                        endY = size.height * 0.5f + beamH * 0.5f,
                     ),
-            )
+                    topLeft = Offset((size.width - beamW) * 0.5f, size.height * 0.5f - beamH * 0.5f),
+                    size = Size(beamW, beamH),
+                )
+            }
         }
     }
 }
@@ -1893,64 +1903,115 @@ private fun PspPhotoRearUmdStage(
     frame: ConsoleInsertionFrame,
     modifier: Modifier = Modifier,
 ) {
-    // 3D model render of a PSP-1000, straight on (720x325), screen off. The UMD
-    // door is on the back, so from the front the disc drops in behind the console and is hidden
-    // once it's loaded; the green POWER lamp then lights.
-    val photo = rememberConsolePhoto(R.drawable.console_psp)
+    val photo = rememberConsolePhoto(R.drawable.console_psp_rear_open)
 
-    val consoleW = 330f
-    val consoleH = consoleW * (325f / 720f)
-    val consoleTopY = 172f
-    val umdBox = PSP_UMD_BOX
-    val umdTopInset = umdBox * (1f - PSP_UMD_FILL) * 0.5f
-    val startY = 6f
-    val endY = consoleTopY + 10f - umdTopInset
+    val consoleW = 340f
+    val consoleH = consoleW * (426f / 720f) // 201.2dp
+    val consoleTopY = 122f
+    val bayCyDp = consoleTopY + consoleH * 0.385f
+    val doorTopFrac = 0.555f
+    val doorTopY = consoleTopY + consoleH * doorTopFrac
+
+    val umdSizeDp = 128f
+    val startY = 12f
+    val endY = bayCyDp - umdSizeDp * 0.48f + 6f
     val yDp = startY + (endY - startY) * frame.insertDepth
-    val clipH = consoleTopY + consoleH * 0.6f
+    val umdAlpha = if (frame.lidOpen < 0.38f) (frame.lidOpen / 0.38f).coerceIn(0f, 1f) else 1f
 
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
+        // Layer 1: Real Sony PSP-1000 rear shell with brushed stainless-steel UMD drive bay
         Canvas(Modifier.fillMaxSize()) {
+            val left = (size.width - consoleW.dp.toPx()) * 0.5f
             val top = consoleTopY.dp.toPx()
             val cw = consoleW.dp.toPx()
             val ch = consoleH.dp.toPx()
-            drawConsoleShadow(size.width * 0.5f, top + ch + 2.dp.toPx(), cw * 0.94f, 22.dp.toPx())
-            if (photo == null) drawPspConsoleBack(frame)
+            val closed = (1f - frame.lidOpen).coerceIn(0f, 1f)
+            drawConsoleShadow(size.width * 0.5f, top + ch + 4.dp.toPx(), cw * 0.96f, 26.dp.toPx())
+            if (photo != null) {
+                // Once the animated chrome-ring door begins swinging shut, cleanly clip out the static
+                // hanging lower flap from the base photo so only ONE door exists with zero backdrop patch!
+                if (closed > 0.02f) {
+                    clipRect(
+                        left = left + cw * 0.252f,
+                        top = top + ch * doorTopFrac,
+                        right = left + cw * 0.748f,
+                        bottom = top + ch + 8.dp.toPx(),
+                        clipOp = ClipOp.Difference,
+                    ) {
+                        drawPhotoCentered(photo, left, top, cw, ch)
+                    }
+                } else {
+                    drawPhotoCentered(photo, left, top, cw, ch)
+                }
+            } else {
+                drawPspConsoleBack(frame)
+            }
         }
 
+        // Layer 2: Real encased 3D PSP UMD sliding down into the steel drive basket BEHIND the open chrome door
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(clipH.dp)
+                .height((doorTopY + 30f).dp)
                 .clipToBounds(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Physical3dStageCanvas(
-                subject = PhysicalViewerSubject.GAME_MEDIA,
-                spec = spec,
-                textures = textures,
-                boxAspect = 1.0f,
-                yawDeg = frame.mediaYawDeg,
-                pitchDeg = frame.mediaPitchDeg,
-                floorShadow = false,
+            Box(
                 modifier = Modifier
+                    .size(umdSizeDp.dp)
                     .offset(y = yDp.dp)
-                    .size(umdBox.dp),
-            )
+                    .graphicsLayer { alpha = umdAlpha },
+                contentAlignment = Alignment.Center,
+            ) {
+                Physical3dStageCanvas(
+                    subject = PhysicalViewerSubject.GAME_MEDIA,
+                    spec = spec,
+                    textures = textures,
+                    boxAspect = 1.0f,
+                    yawDeg = frame.mediaYawDeg,
+                    pitchDeg = frame.mediaPitchDeg,
+                    floorShadow = false,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
+        // Layer 3: Real photographed SONY PSP chrome-ring door closing smoothly flush over the UMD bay!
         Canvas(Modifier.fillMaxSize()) {
             val left = (size.width - consoleW.dp.toPx()) * 0.5f
             val top = consoleTopY.dp.toPx()
             val cw = consoleW.dp.toPx()
             val ch = consoleH.dp.toPx()
             if (photo != null) {
-                drawPhotoCentered(photo, left, top, cw, ch)
+                val closed = (1f - frame.lidOpen).coerceIn(0f, 1f)
+
+                val srcX = (photo.width * 0.26f).roundToInt()
+                val srcY = (photo.height * doorTopFrac).roundToInt()
+                val srcW = (photo.width * 0.48f).roundToInt()
+                val srcH = (photo.height * (0.98f - doorTopFrac)).roundToInt()
+
+                val dstL = left + cw * 0.26f
+                val dstW = cw * 0.48f
+                val openTop = top + ch * doorTopFrac
+                val openH = ch * (0.98f - doorTopFrac)
+                val closedTop = top + ch * 0.085f
+                val closedH = ch * 0.605f
+                val curTop = openTop + (closedTop - openTop) * closed
+                val curH = openH + (closedH - openH) * closed
+
+                drawImage(
+                    image = photo,
+                    srcOffset = IntOffset(srcX, srcY),
+                    srcSize = IntSize(srcW, srcH),
+                    dstOffset = IntOffset(dstL.roundToInt(), curTop.roundToInt()),
+                    dstSize = IntSize(dstW.roundToInt(), curH.roundToInt().coerceAtLeast(1)),
+                )
                 drawPhotoLedBloom(
-                    center = Offset(left + cw * 0.966f, top + ch * 0.632f),
+                    center = Offset(left + cw * 0.91f, top + ch * 0.52f),
                     color = Color(0xFF34EB6E),
                     glow = frame.ledGlow,
-                    radiusPx = 2.6.dp.toPx(),
-                    haloPx = 14.dp.toPx(),
+                    radiusPx = 3.5.dp.toPx(),
+                    haloPx = 18.dp.toPx(),
                 )
             } else {
                 drawPspConsoleFront(frame)
@@ -2042,27 +2103,103 @@ private fun WiiVerticalSlotInsertionStage(
     frame: ConsoleInsertionFrame,
     modifier: Modifier = Modifier,
 ) {
-    val discSizeDp = 178f
-    val offsetX = 96f + (-162f) * frame.insertDepth
-    val discAlpha = (1f - ((frame.insertDepth - 0.85f) / 0.15f).coerceIn(0f, 1f))
+    val photo = rememberConsolePhoto(R.drawable.console_wii)
+    if (photo == null) {
+        val discSizeDp = 178f
+        val offsetX = 96f + (-162f) * frame.insertDepth
+        val discAlpha = (1f - ((frame.insertDepth - 0.85f) / 0.15f).coerceIn(0f, 1f))
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) { drawWiiConsoleBack(hwSpec, frame) }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        clipRect(left = size.width * 0.5f - 21.dp.toPx()) {
+                            this@drawWithContent.drawContent()
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(discSizeDp.dp)
+                        .offset(x = offsetX.dp, y = (-6).dp)
+                        .graphicsLayer { alpha = discAlpha },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Physical3dStageCanvas(
+                        subject = PhysicalViewerSubject.GAME_MEDIA,
+                        spec = spec,
+                        textures = textures,
+                        boxAspect = 1.0f,
+                        yawDeg = frame.mediaYawDeg,
+                        pitchDeg = frame.mediaPitchDeg,
+                        floorShadow = false,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { rotationZ = frame.discSpinDeg },
+                    )
+                }
+            }
+            Canvas(Modifier.fillMaxSize()) { drawWiiConsoleFront(hwSpec, frame) }
+        }
+        return
+    }
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) { drawWiiConsoleBack(hwSpec, frame) }
+    // Photorealistic 3D Nintendo Wii (370x720) — disc feeds horizontally from the LEFT straight INTO the glowing blue vertical slot!
+    val consoleH = 304f
+    val consoleW = consoleH * (370f / 720f) // ~156.2dp
+    val consoleShiftX = 46f // Shift right so the full round disc has unclipped approach room from the left!
+    val consoleTopY = 34f
+    val discSizeDp = 166f
+    val discStartX = -92f
+    val discEndX = 56f
+    val discX = discStartX + (discEndX - discStartX) * frame.insertDepth
+    val discCenterY = consoleTopY + consoleH * 0.470f - discSizeDp * 0.48f
+    val discAlpha = (1f - ((frame.insertDepth - 0.86f) / 0.14f).coerceIn(0f, 1f))
 
+    Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
+        // Layer 1: Full photorealistic 3D Nintendo Wii on its silver stand
+        Canvas(Modifier.fillMaxSize()) {
+            val left = (size.width - consoleW.dp.toPx()) * 0.5f + consoleShiftX.dp.toPx()
+            val top = consoleTopY.dp.toPx()
+            val cw = consoleW.dp.toPx()
+            val ch = consoleH.dp.toPx()
+            drawConsoleShadow(left + cw * 0.52f, top + ch + 4.dp.toPx(), cw * 1.18f, 22.dp.toPx())
+            drawPhotoCentered(photo, left, top, cw, ch)
+        }
+
+        // Layer 2: 3D Wii disc feeding horizontally into the vertical optical slot, clipped cleanly along the exact slanted slot mouth!
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithContent {
-                    clipRect(left = size.width * 0.5f - 21.dp.toPx()) {
+                    val left = (size.width - consoleW.dp.toPx()) * 0.5f + consoleShiftX.dp.toPx()
+                    val top = consoleTopY.dp.toPx()
+                    val cw = consoleW.dp.toPx()
+                    val ch = consoleH.dp.toPx()
+                    // Slanted vertical optical slot line measured from console_wii.webp: (0.355w, 0.195h) -> (0.312w, 0.745h)
+                    val topSlotX = left + cw * 0.355f
+                    val botSlotX = left + cw * 0.312f
+                    val slotPath = Path().apply {
+                        moveTo(0f, 0f)
+                        lineTo(topSlotX, 0f)
+                        lineTo(topSlotX, top + ch * 0.195f)
+                        lineTo(botSlotX, top + ch * 0.745f)
+                        lineTo(botSlotX, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
+                    clipPath(slotPath) {
                         this@drawWithContent.drawContent()
                     }
                 },
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.TopCenter,
         ) {
             Box(
                 modifier = Modifier
                     .size(discSizeDp.dp)
-                    .offset(x = offsetX.dp, y = (-6).dp)
+                    .offset(x = discX.dp, y = discCenterY.dp)
                     .graphicsLayer { alpha = discAlpha },
                 contentAlignment = Alignment.Center,
             ) {
@@ -2071,8 +2208,8 @@ private fun WiiVerticalSlotInsertionStage(
                     spec = spec,
                     textures = textures,
                     boxAspect = 1.0f,
-                    yawDeg = frame.mediaYawDeg,
-                    pitchDeg = frame.mediaPitchDeg,
+                    yawDeg = -36f,
+                    pitchDeg = 4f,
                     floorShadow = false,
                     modifier = Modifier
                         .fillMaxSize()
@@ -2081,7 +2218,39 @@ private fun WiiVerticalSlotInsertionStage(
             }
         }
 
-        Canvas(Modifier.fillMaxSize()) { drawWiiConsoleFront(hwSpec, frame) }
+        // Layer 3: Iconic electric-blue vertical slot LED flare + crisp green POWER LED as the Wii pulls the disc inside!
+        Canvas(Modifier.fillMaxSize()) {
+            val left = (size.width - consoleW.dp.toPx()) * 0.5f + consoleShiftX.dp.toPx()
+            val top = consoleTopY.dp.toPx()
+            val cw = consoleW.dp.toPx()
+            val ch = consoleH.dp.toPx()
+            val slotTop = Offset(left + cw * 0.355f, top + ch * 0.198f)
+            val slotBot = Offset(left + cw * 0.312f, top + ch * 0.742f)
+            val glow = frame.ledGlow.coerceIn(0f, 1f)
+            if (glow > 0.04f) {
+                drawLine(
+                    color = Color(0xFF39C6FF).copy(alpha = 0.32f * glow),
+                    start = slotTop,
+                    end = slotBot,
+                    strokeWidth = 14.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = Color(0xFF8CE2FF).copy(alpha = 0.78f * glow),
+                    start = slotTop,
+                    end = slotBot,
+                    strokeWidth = 4.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            drawPhotoLedBloom(
+                center = Offset(left + cw * 0.165f, top + ch * 0.198f),
+                color = Color(0xFF34EB6E),
+                glow = glow,
+                radiusPx = 2.6.dp.toPx(),
+                haloPx = 14.dp.toPx(),
+            )
+        }
     }
 }
 
