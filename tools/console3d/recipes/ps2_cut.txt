@@ -1,0 +1,1 @@
+PS2_Details_M_PS2_Details_0:-1:1:-1:1:0.0786:1,PS2_Details_M_PS2_Details_0:-1:1:-1:-0.0045:-1:1,PS2_Details_M_PS2_Details_0:-1:1:0.19:1:-1:1,PS2_Details_M_PS2_Details_0:-1:-0.156:-1:1:-1:1,PS2_Details_M_PS2_Details_0:0.156:1:-1:1:-1:1,PS2_Details_M_PS2_Details_0:-0.16:-0.02:-0.01:0.04:0.02:0.075

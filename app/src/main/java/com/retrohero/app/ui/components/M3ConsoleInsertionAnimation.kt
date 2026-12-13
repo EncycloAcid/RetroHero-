@@ -2273,7 +2273,7 @@ private fun PhotoTopLidStage(
     }
 }
 
-/** The fat PS2 from its photo: the tray slides out of the real front, takes the disc, and pulls it in. */
+/** The fat PS2 (3D model render): the tray slides out of the real front, takes the disc, and pulls it in. */
 @Composable
 private fun PhotoPs2TrayStage(
     spec: PhysicalMediaSpec,
@@ -2289,12 +2289,13 @@ private fun PhotoPs2TrayStage(
     }
     val consoleW = 330f
     val k = consoleW / 720f
-    val consoleH = 406f * k
+    val consoleH = 427f * k
     val consoleTopY = 150f
-    // The tray's mouth along the front (photo px) and the way it slides out (toward the viewer).
-    val a = Offset(286f, 250f)
-    val b = Offset(548f, 318f)
-    val outDir = Offset(-118f, 96f)
+    // The tray's mouth along the front (render px, projected from the model) and its 12 cm slide
+    // out toward the viewer.
+    val a = Offset(248f, 258f)
+    val b = Offset(501f, 344f)
+    val outDir = Offset(-148f, 152f)
     val out = frame.trayOut.coerceIn(0f, 1f)
     val trayCenterPx = Offset((a.x + b.x) / 2f + outDir.x * out * 0.55f, (a.y + b.y) / 2f + outDir.y * out * 0.55f)
     val discSizeDp = 150f
@@ -2390,7 +2391,7 @@ private fun PhotoPs2TrayStage(
             val top = consoleTopY.dp.toPx()
             val s = consoleW.dp.toPx() / 720f
             // Power light beside the reset button.
-            drawPhotoLedBloom(Offset(left + 536f * s, top + 312f * s), Color(0xFF2EE86C), frame.ledGlow, 3.dp.toPx(), 18.dp.toPx())
+            drawPhotoLedBloom(Offset(left + 523f * s, top + 341f * s), Color(0xFF2EE86C), frame.ledGlow, 3.dp.toPx(), 18.dp.toPx())
         }
     }
 }

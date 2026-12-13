@@ -55,7 +55,8 @@ so the tray coordinates in `PhotoPs2TrayStage` stay valid. Render at 2x and crop
     SWEEP=2.5 S=128 RX=2560 RY=1542 NOFLOOR=1 CAM=<PS2 CAM> OUT=app_ps2.png python ps2.py
     # crop (172,144,2402,1406) -> resize 720x406 -> webp
 
-It is not wired in yet; the app still uses the photo.
+It was never wired in. The app now uses the downloaded-model render instead (see "PlayStation 2 (3D
+render)" below).
 
 `app/console_snes.webp` is the SNES render matched to the app's `console_snes.webp`. That image's
 source photo is unknown and looks squashed vertically (about x0.8): with that factor undone, the
@@ -303,6 +304,23 @@ Rendered from downloaded models with `LENS=50 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORL
 
 In the app, the card or UMD drops in behind the console and is hidden once it's in: the
 DS/3DS card behind the upper screen, the UMD behind the PSP, where its back door is.
+
+## PlayStation 2 (3D render)
+
+`console_ps2.webp` (720x427) comes from "Sony PlayStation 2" by Dolgov (Dolgov12), uid
+b53f858aa1584229a7f906239fc158a2 (Sketchfab, CC BY 4.0), with `UNIT=100 LENS=50 CAM=30,34,100`.
+
+- **Accessories:** the model has a controller, a cable and a memory card in one mesh
+  (`PS2_Details_M_PS2_Details_0`). The `CUTBOX` list in `recipes/ps2_cut.txt` deletes every face
+  of it above the lid, in front of the face, past either end, and plugged into the ports. The
+  tray door and the PS logo stay. `HIDE=PS2_Box` drops the retail box.
+- **Finish:** `PYHOOK=hooks/rough.py ROUGH="M_PS2_Body:0:0.30,M_PS2_Details:0:0.30"
+  VALMUL="M_PS2_Body:0.8"`. This sets a constant roughness of 0.30 and darkens the body by 20%,
+  so the scuffed roughness map doesn't turn the lid grey.
+- **Tray:** the mouth and slide in `PhotoPs2TrayStage` come from `recipes/frac.py`, with ROOT
+  (-0.017349, -9.281853, 0.071599) at scale 100. The mouth runs from x -0.005 to 0.125 at
+  z 0.066, on the groove above the PS logo, which gives render px (248,258)-(501,344). A 12 cm
+  slide gives (-148,152). The RESET lamp is at (523,341).
 
 ## GameCube (DOL-001)
 
