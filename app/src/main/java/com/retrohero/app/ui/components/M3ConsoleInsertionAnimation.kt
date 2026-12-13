@@ -941,6 +941,8 @@ private fun ConsoleInsertionStageBody(
     Box(
         modifier = modifier
             .fillMaxSize()
+            // Opaque base so whatever is behind the dialog can't shine through the soft centre.
+            .background(Color(0xFF0B0C12))
             .background(
                 Brush.radialGradient(
                     0.0f to hwSpec.accentColor.copy(alpha = 0.18f + frame.ledGlow * 0.14f),
@@ -1610,50 +1612,44 @@ private fun GameBoyGbaPhotoRearSlotStage(
     }
     val photo = rememberConsolePhoto(resId)
 
-    // GBC: 3D render of the real back (720x717), seen from above-behind. The cart slides down the
-    // recessed channel and disappears under the back-shell lip at 40% of the image height; the slot
-    // opening spans 74% of the image width.
+    // Real front photos (Evan-Amos, public domain), straightened upright. The cart slot is on the
+    // top edge at the back, so from the front the cart slides down behind the console and stays
+    // poking out above it, as it does on the real thing. The photo is drawn over the cart.
     val isGbc = id == "gbc"
-    val consoleW = when { isGba -> 334f; isGbc -> 200f; else -> 308f }
-    val consoleH = when {
-        isGba -> consoleW * (431f / 720f)
-        isGbc -> consoleW * (717f / 720f)
-        else -> consoleW * (469f / 720f)
-    }
-    val consoleTopY = 142f
-    val slotLipFrac = when { isGba -> 0.275f; isGbc -> 0.40f; else -> 0.295f }
-    val slotLipY = consoleTopY + consoleH * slotLipFrac
-
-    val cartW = when { isGba -> 152f; isGbc -> 230f; else -> 172f }
-    val cartH = when { isGba -> 104f; isGbc -> 214f; else -> 160f }
+    val aspect = when { isGba -> 411f / 720f; isGbc -> 1246f / 720f; else -> 1098f / 720f }
+    val consoleW = when { isGba -> 320f; isGbc -> 136f; else -> 152f }
+    val consoleH = consoleW * aspect
+    val consoleTopY = when { isGba -> 156f; isGbc -> 114f; else -> 116f }
+    val slotCxFrac = when { isGba -> 0.50f; isGbc -> 0.50f; else -> 0.48f }
+    val slotOffsetX = (slotCxFrac - 0.5f) * consoleW
+    // How far the seated cart sticks out above the top edge (real: DMG/GBC ~22 mm, GBA ~12 mm).
+    val protrude = when { isGba -> GB_FRONT_GBA_PROTRUDE; isGbc -> GB_FRONT_GBC_PROTRUDE; else -> GB_FRONT_GB_PROTRUDE }
+    val cartW = when { isGba -> GB_FRONT_GBA_CART_W; isGbc -> GB_FRONT_GBC_CART_W; else -> GB_FRONT_GB_CART_W }
+    val cartH = cartW
+    // The cart is drawn centred in its square box at ~65% of the box width; real carts are
+    // 57 x 65 mm (DMG/GBC) and 57.5 x 35 mm (GBA), which gives the gap above the cart's top.
+    val cartAspect = if (isGba) 35f / 57.5f else 65f / 57f
+    val cartTopInset = cartH * (1f - GB_FRONT_CART_FILL * cartAspect) * 0.5f
     val startY = 8f
-    val endY = when {
-        isGba -> slotLipY - cartH * 0.44f
-        isGbc -> slotLipY - cartH * 0.55f
-        else -> slotLipY - cartH * 0.56f
-    }
+    val endY = consoleTopY - protrude - cartTopInset
     val yDp = startY + (endY - startY) * frame.insertDepth
+    val clipH = consoleTopY + consoleH * 0.5f
 
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
         Canvas(Modifier.fillMaxSize()) {
-            val left = (size.width - consoleW.dp.toPx()) * 0.5f
             val top = consoleTopY.dp.toPx()
             val cw = consoleW.dp.toPx()
             val ch = consoleH.dp.toPx()
-            drawConsoleShadow(size.width * 0.5f, top + ch + 6.dp.toPx(), cw * 1.02f, 26.dp.toPx())
-            if (photo != null) {
-                drawPhotoCentered(photo, left, top, cw, ch)
-            } else if (isGba) {
-                drawGbaConsoleBack(hwSpec, frame)
-            } else {
-                drawGameBoyConsoleBack(hwSpec, frame)
+            drawConsoleShadow(size.width * 0.5f, top + ch + 4.dp.toPx(), cw * 0.96f, 22.dp.toPx())
+            if (photo == null) {
+                if (isGba) drawGbaConsoleBack(hwSpec, frame) else drawGameBoyConsoleBack(hwSpec, frame)
             }
         }
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(slotLipY.dp)
+                .height(clipH.dp)
                 .clipToBounds(),
             contentAlignment = Alignment.TopCenter,
         ) {
@@ -1666,9 +1662,9 @@ private fun GameBoyGbaPhotoRearSlotStage(
                 pitchDeg = frame.mediaPitchDeg,
                 floorShadow = false,
                 modifier = Modifier
+                    .offset(x = slotOffsetX.dp, y = yDp.dp)
                     .width(cartW.dp)
-                    .height(cartH.dp)
-                    .offset(y = yDp.dp),
+                    .height(cartH.dp),
             )
         }
 
@@ -1677,20 +1673,15 @@ private fun GameBoyGbaPhotoRearSlotStage(
             val top = consoleTopY.dp.toPx()
             val cw = consoleW.dp.toPx()
             val ch = consoleH.dp.toPx()
-            val clipY = slotLipY.dp.toPx()
             if (photo != null) {
-                clipRect(top = clipY) {
-                    drawPhotoCentered(photo, left, top, cw, ch)
+                drawPhotoCentered(photo, left, top, cw, ch)
+                // Power LEDs: DMG "BATTERY" lamp left of the screen, GBC "POWER" lamp, GBA top-right.
+                val led = when {
+                    isGba -> Offset(GB_FRONT_GBA_LED_X, GB_FRONT_GBA_LED_Y)
+                    isGbc -> Offset(GB_FRONT_GBC_LED_X, GB_FRONT_GBC_LED_Y)
+                    else -> Offset(GB_FRONT_GB_LED_X, GB_FRONT_GB_LED_Y)
                 }
-                // The GBC power LED is on the front face, so the rear view has none to light.
-                if (!isGbc) {
-                    val ledPt = if (isGba) {
-                        Offset(left + cw * 0.87f, top + ch * 0.22f)
-                    } else {
-                        Offset(left + cw * 0.145f, top + ch * 0.72f)
-                    }
-                    drawPhotoLedBloom(ledPt, hwSpec.ledColor, frame.ledGlow, 3.4.dp.toPx(), 18.dp.toPx())
-                }
+                drawPhotoLedBloom(Offset(left + cw * led.x, top + ch * led.y), hwSpec.ledColor, frame.ledGlow, 2.6.dp.toPx(), 14.dp.toPx())
             } else if (isGba) {
                 drawGbaConsoleFront(hwSpec, frame)
             } else {
@@ -1699,6 +1690,22 @@ private fun GameBoyGbaPhotoRearSlotStage(
         }
     }
 }
+
+// Game Boy family front-photo stage: cart box sizes (dp), how far the seated cart pokes out (dp),
+// and power-LED spots as fractions of the photo.
+private const val GB_FRONT_CART_FILL = 0.65f
+private const val GB_FRONT_GB_CART_W = 130f
+private const val GB_FRONT_GBC_CART_W = 150f
+private const val GB_FRONT_GBA_CART_W = 190f
+private const val GB_FRONT_GB_PROTRUDE = 34f
+private const val GB_FRONT_GBC_PROTRUDE = 39f
+private const val GB_FRONT_GBA_PROTRUDE = 28f
+private const val GB_FRONT_GB_LED_X = 0.186f
+private const val GB_FRONT_GB_LED_Y = 0.209f
+private const val GB_FRONT_GBC_LED_X = 0.086f
+private const val GB_FRONT_GBC_LED_Y = 0.181f
+private const val GB_FRONT_GBA_LED_X = 0.825f
+private const val GB_FRONT_GBA_LED_Y = 0.170f
 
 // =================================================================================================
 // 5. REAL NINTENDO SWITCH — Photorealistic Joy-Cons + Real Top-Right Open Game Card Slot!

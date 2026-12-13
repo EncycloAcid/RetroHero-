@@ -158,3 +158,23 @@ console_ps1 (lid up), console_ps1_body, console_ps1_lid (7 lid frames stacked, p
 
 The disc ellipse comes from projecting the model's own disc seat: centre (0.50, 0.645), radii
 0.212 x 0.136 of the image.
+
+## Game Boy, Game Boy Color, Game Boy Advance (front photos)
+
+Back-view renders weren't recognisable, so these three use real front photos by Evan-Amos, which
+are public domain, from Wikimedia Commons:
+
+- `console_gb.webp` from `File:Game-Boy-FL.png`
+- `console_gbc.webp` from `File:Nintendo-Game-Boy-Color-FL.png` (Atomic Purple)
+- `console_gba.webp` from `File:Nintendo-Game-Boy-Advance-Purple-FL.png` (Indigo)
+
+Each photo is cut out (it already has alpha), then turned upright by the slope of its top edge
+(GB 16.05°, GBC 16.19°, GBA 17.09°). It's then cropped to its alpha and scaled to 720 wide:
+GB 720x1098, GBC 720x1246, GBA 720x411.
+
+The slot is on the top edge at the back. In the app, the cart is drawn behind the photo and
+seated so it sticks out of the top by the real amount: about 22 mm on DMG/GBC, 13 mm on GBA. The
+stage sizes are in `GameBoyGbaPhotoRearSlotStage`, the `GB_FRONT_*` constants.
+
+Stock hues for recolouring editions (in `ConsoleArt`) are GBC 260 and GBA 251. Each is the median
+hue of the body pixels.
