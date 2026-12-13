@@ -48,7 +48,7 @@ object ConsoleDrawings {
         "sms" -> DrawnConsoleLayout(364, 0.68f, 0.20f, 0.115f, 0.465f, 150f, 120f)
         "gg" -> DrawnConsoleLayout(436, 0.524f, 0.10f, 0.288f, 0.277f, 112f, 100f)
         "32x" -> DrawnConsoleLayout(569, 0.58f, 0.134f, 0.186f, 0.61f, 150f, 134f)
-        "vb" -> DrawnConsoleLayout(670, 0.50f, 0.06f, 0.16f, 0.22f, 120f, 120f)
+        "vb" -> DrawnConsoleLayout(720, 0.49f, 0.05f, 0.092f, 0.303f, 120f, 120f)
         "lynx" -> DrawnConsoleLayout(447, 0.70f, 0.28f, 0.31f, 0.335f, 104f, 96f)
         "ngp" -> DrawnConsoleLayout(511, 0.61f, 0.135f, 0.314f, 0.094f, 100f, 90f)
         "ws" -> DrawnConsoleLayout(509, 0.608f, 0.139f, 0.75f, 0.62f, 104f, 92f)

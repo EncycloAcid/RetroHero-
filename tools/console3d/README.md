@@ -402,7 +402,7 @@ screen texture for dark glass.
 - **Settings:** `UNIT=100 LENS=50 CAM=14,52,136` with a zero mask.
 - **Layout:** slot (0.70, 0.28) on the back edge right of centre, lamp (0.31, 0.335) by ON.
 
-## Built from scratch: PC Engine, Neo Geo AES, Atari 7800, ColecoVision, Jaguar, Game Gear, Neo Geo Pocket Color, WonderSwan, 32X
+## Built from scratch: PC Engine, Neo Geo AES, Atari 7800, ColecoVision, Jaguar, Game Gear, Neo Geo Pocket Color, WonderSwan, Virtual Boy, 32X
 
 No downloadable 3D model of these consoles exists. Sketchfab, CGTrader, TurboSquid, Free3D and
 yeggi were all searched. So each one is built in Blender from measurements and reference photos,
@@ -422,8 +422,11 @@ Run one as `FONTS_DIR=fonts S=64 RX=.. RY=.. FIT=<zero mask> CAM=az,el,dist OUT=
 | `gg` (Game Gear, face up) | 21 x 11 x 3.2 | 6,62,86 | 720x436 | top edge (0.524, 0.10) | POWER lamp (0.288, 0.277) |
 | `ngp` (Pocket Color, carbon) | 13 x 8.7 x 2.5 | 18,50,80 | 720x511 | top edge (0.61, 0.135) | (0.314, 0.094) |
 | `ws` (WonderSwan, smoke) | 12.1 x 7.4 x 2.3 | 14,55,70 | 720x509 | top edge (0.608, 0.139) | (0.75, 0.62) |
+| `vb` (Virtual Boy on its stand) | visor 21.5 x 11 x 9.6, 22 tall | 34,16,110 | 720x720 | top hump (0.49, 0.05) | (0.092, 0.303) |
 
-The handhelds lie face up with +y as the top edge, where the cartridge goes. `checkmat` gives
+The handhelds lie face up with +y as the top edge, where the cartridge goes. The only Virtual Boy
+models found online are a raw scan and an untextured model whose stand is in loose pieces, so it
+is built here too. `checkmat` gives
 the Pocket Color its carbon dot pattern.
 
 **32X:** `hooks/s32x.py` builds the 32X in the cartridge slot of zerescas's Genesis Model 2
