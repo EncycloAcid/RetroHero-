@@ -153,6 +153,16 @@ internal class ConsoleMesh3d(
     val boundingRadius: Float,
     val minY: Float,
     val maxY: Float,
+    /** Real models: per-vertex texture coordinates into [texture], a baked albedo atlas. */
+    val u: FloatArray? = null,
+    val v: FloatArray? = null,
+    val texture: Bitmap? = null,
+    /** Per material: colour comes from [texture] (false: from the material, e.g. metal). */
+    val matTextured: BooleanArray? = null,
+    /** Hue of the texture's stock shell colour for edition repaints (null: neutral shell). */
+    val stockHue: Float? = null,
+    /** Per texel of [texture]: part of the plastic shell (editions repaint only these). */
+    val shellMask: BooleanArray? = null,
 ) {
     val vertexCount: Int get() = vx.size
     val triCount: Int get() = triA.size
@@ -1224,6 +1234,16 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
     private var tnz = FloatArray(4096)
     private var sx = FloatArray(4096)
     private var sy = FloatArray(4096)
+    private var iw = FloatArray(4096)
+
+    // Current real-model texture (recoloured for the edition), sampled per pixel.
+    private var texKey: Any? = null
+    private var texPx: IntArray? = null
+    private var texW = 0
+    private var texH = 0
+    private var curU: FloatArray? = null
+    private var curV: FloatArray? = null
+    private var curMatTex: BooleanArray? = null
 
     // Resolved material colors/params per frame
     private var matR = FloatArray(32)
@@ -1260,8 +1280,9 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         if (tx.size < vc) {
             tx = FloatArray(vc); ty = FloatArray(vc); tz = FloatArray(vc)
             tnx = FloatArray(vc); tny = FloatArray(vc); tnz = FloatArray(vc)
-            sx = FloatArray(vc); sy = FloatArray(vc)
+            sx = FloatArray(vc); sy = FloatArray(vc); iw = FloatArray(vc)
         }
+        prepareTexture(mesh, edition)
 
         val mc = mesh.materials.size
         if (matR.size < mc) {
@@ -1415,6 +1436,7 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
             val wx = tmp[0]; val wy = tmp[1]; val wz = tmp[2]
             tx[i] = wx; ty[i] = wy; tz[i] = wz
             val invDepth = 1f / (camDist - wz).coerceAtLeast(0.45f)
+            iw[i] = invDepth
             val px = halfW + wx * focal * invDepth
             val py = halfH - wy * focal * invDepth
             sx[i] = px; sy[i] = py
@@ -1446,7 +1468,9 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         }
 
         // Screen-space depth-buffer contact AO casts soft crevice & seam shadows across every console!
-        if (!isTranslucent) {
+        // (real scanned meshes carry their own ray-traced occlusion; screen-space AO only adds false
+        //  shadows on their sloped, finely tessellated surfaces)
+        if (!isTranslucent && mesh.texture == null) {
             applyDepthContactAO()
         }
 
@@ -1500,6 +1524,28 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         return bitmap
     }
 
+    private fun prepareTexture(mesh: ConsoleMesh3d, edition: ConsoleEdition?) {
+        val tex = mesh.texture
+        if (tex == null || mesh.u == null || mesh.v == null) {
+            texPx = null; curU = null; curV = null; curMatTex = null; texKey = null
+            return
+        }
+        curU = mesh.u; curV = mesh.v; curMatTex = mesh.matTextured
+        val key = Pair(System.identityHashCode(mesh), edition?.id)
+        if (key == texKey && texPx != null) return
+        val shell = edition?.shell?.toInt()
+        // one shared copy of each (model, edition) texture, however many viewers show it
+        val px = SharedTexturePixels.get(key) {
+            val bmp = if (shell != null) ConsoleArt.recolor(tex, mesh.stockHue, shell, false, mesh.shellMask) else tex
+            val out = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+            if (bmp !== tex) bmp.recycle()
+            out
+        }
+        texW = tex.width; texH = tex.height
+        texPx = px
+        texKey = key
+    }
+
     private fun rasterizeTriangle(
         i0: Int, i1: Int, i2: Int,
         mat: Int,
@@ -1528,6 +1574,13 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         val ao0 = aoArr[i0]; val ao1 = aoArr[i1]; val ao2 = aoArr[i2]
 
         val br = matR[mat]; val bg = matG[mat]; val bb = matB[mat]
+        val tpx = texPx
+        val uArr = curU; val vArr = curV
+        val useTex = tpx != null && uArr != null && vArr != null && (curMatTex?.getOrNull(mat) ?: true)
+        val q0 = iw[i0]; val q1 = iw[i1]; val q2 = iw[i2]
+        val u0 = if (useTex) uArr!![i0] * q0 else 0f; val u1 = if (useTex) uArr!![i1] * q1 else 0f; val u2 = if (useTex) uArr!![i2] * q2 else 0f
+        val v0 = if (useTex) vArr!![i0] * q0 else 0f; val v1 = if (useTex) vArr!![i1] * q1 else 0f; val v2 = if (useTex) vArr!![i2] * q2 else 0f
+        val tw = texW; val th = texH
         val rough = matRough[mat]
         val metal = matMetal[mat]
         val coat = matCoat[mat]
@@ -1580,6 +1633,21 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
                         nnx *= invN; nny *= invN; nnz *= invN
 
                         val occ = l0 * ao0 + l1 * ao1 + l2 * ao2
+                        var pr = br; var pg = bg; var pb = bb
+                        if (useTex) {
+                            // Perspective-correct texture coordinates, bilinear sample of the baked albedo.
+                            val qs = 1f / (l0 * q0 + l1 * q1 + l2 * q2)
+                            val fu = ((l0 * u0 + l1 * u1 + l2 * u2) * qs).coerceIn(0f, 1f) * (tw - 1)
+                            val fv = ((l0 * v0 + l1 * v1 + l2 * v2) * qs).coerceIn(0f, 1f) * (th - 1)
+                            val ix = fu.toInt().coerceIn(0, tw - 2); val iy = fv.toInt().coerceIn(0, th - 2)
+                            val fx = fu - ix; val fy = fv - iy
+                            val o = iy * tw + ix
+                            val c00 = tpx!![o]; val c10 = tpx[o + 1]; val c01 = tpx[o + tw]; val c11 = tpx[o + tw + 1]
+                            val w00 = (1f - fx) * (1f - fy); val w10 = fx * (1f - fy); val w01 = (1f - fx) * fy; val w11 = fx * fy
+                            pr = (((c00 shr 16) and 255) * w00 + ((c10 shr 16) and 255) * w10 + ((c01 shr 16) and 255) * w01 + ((c11 shr 16) and 255) * w11) / 255f
+                            pg = (((c00 shr 8) and 255) * w00 + ((c10 shr 8) and 255) * w10 + ((c01 shr 8) and 255) * w01 + ((c11 shr 8) and 255) * w11) / 255f
+                            pb = ((c00 and 255) * w00 + (c10 and 255) * w10 + (c01 and 255) * w01 + (c11 and 255) * w11) / 255f
+                        }
                         // Hemisphere sky/floor studio ambient with gentle overhead softbox wrap
                         val skyT = (nny * 0.5f + 0.5f).coerceIn(0f, 1f)
                         val ambR = (0.15f + 0.19f * skyT) * occ
@@ -1620,16 +1688,16 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
                         val diffB = (ambB + ndlKey * 0.80f + ndlFill * 0.36f) * diffuseScale
 
                         // Metallic tint on specular & HDRI environment reflection
-                        val tintR = 1f - metal + metal * br
-                        val tintG = 1f - metal + metal * bg
-                        val tintB = 1f - metal + metal * bb
-                        val spR = (spec + envEnergy * 1.00f) * tintR + rimGlow * (0.88f + 0.12f * br)
-                        val spG = (spec + envEnergy * 1.01f) * tintG + rimGlow * (0.91f + 0.09f * bg)
-                        val spB = (spec + envEnergy * 1.06f) * tintB + rimGlow * (0.98f + 0.02f * bb)
+                        val tintR = 1f - metal + metal * pr
+                        val tintG = 1f - metal + metal * pg
+                        val tintB = 1f - metal + metal * pb
+                        val spR = (spec + envEnergy * 1.00f) * tintR + rimGlow * (0.88f + 0.12f * pr)
+                        val spG = (spec + envEnergy * 1.01f) * tintG + rimGlow * (0.91f + 0.09f * pg)
+                        val spB = (spec + envEnergy * 1.06f) * tintB + rimGlow * (0.98f + 0.02f * pb)
 
-                        var cr = br * diffR + spR + br * emit * 1.4f
-                        var cg = bg * diffG + spG + bg * emit * 1.4f
-                        var cb = bb * diffB + spB + bb * emit * 1.4f
+                        var cr = pr * diffR + spR + pr * emit * 1.4f
+                        var cg = pg * diffG + spG + pg * emit * 1.4f
+                        var cb = pb * diffB + spB + pb * emit * 1.4f
 
                         // Gentle filmic tone-map shoulder so specular highlights stay lush without harsh clipping
                         cr = cr / (1f + cr * 0.18f)
@@ -2286,4 +2354,14 @@ private object DecalCache {
         cache[key] = bmp
         return bmp
     }
+}
+
+
+/** Texture pixels for the real console meshes, shared by every viewer (about 4 MB each, 16 MB cap). */
+internal object SharedTexturePixels {
+    private val cache = object : android.util.LruCache<Any, IntArray>(16 * 1024 * 1024) {
+        override fun sizeOf(key: Any, value: IntArray) = value.size * 4
+    }
+    @Synchronized
+    fun get(key: Any, make: () -> IntArray): IntArray = cache.get(key) ?: make().also { cache.put(key, it) }
 }

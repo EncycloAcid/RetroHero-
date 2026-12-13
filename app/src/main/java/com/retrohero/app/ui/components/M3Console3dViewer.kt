@@ -352,7 +352,8 @@ internal fun Console3dStageCanvas(
     modifier: Modifier = Modifier,
 ) {
     val profile = remember(console) { Console3dProfile.forConsole(console) }
-    val mesh = remember(profile.consoleId) { Console3dModelLibrary.meshFor(profile.consoleId) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val mesh = remember(profile.consoleId) { Console3dModelLibrary.meshFor(profile.consoleId, context.applicationContext) }
     val renderer = remember { Console3dRenderer(width = 540, height = 540) }
 
     val openProgress by animateFloatAsState(

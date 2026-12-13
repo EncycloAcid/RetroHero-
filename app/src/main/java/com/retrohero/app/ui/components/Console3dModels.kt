@@ -17,6 +17,14 @@ import kotlin.math.sin
 internal object Console3dModelLibrary {
     private val cache = LruCache<String, ConsoleMesh3d>(24)
 
+    /** The real exported model when the app ships one (see [RealConsoleMesh]), else the built one. */
+    fun meshFor(systemId: String, context: android.content.Context?): ConsoleMesh3d {
+        val id = ConsoleEditions.consoleOf(systemId)
+        val procedural = meshFor(systemId)
+        if (context == null) return procedural
+        return RealConsoleMesh.load(context, id, procedural) ?: procedural
+    }
+
     fun meshFor(systemId: String): ConsoleMesh3d {
         val id = ConsoleEditions.consoleOf(systemId)
         cache.get(id)?.let { return it }

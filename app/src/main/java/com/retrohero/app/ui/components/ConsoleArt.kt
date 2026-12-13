@@ -39,8 +39,8 @@ object ConsoleArt {
         R.drawable.console_gc, R.drawable.console_gc_body, R.drawable.console_gc_lid -> 246f
         R.drawable.console_gc_closed -> 239f
         R.drawable.console_gbc -> 180f
-        R.drawable.console_gba -> 237f
-        R.drawable.console_3ds -> 193f
+        R.drawable.console_gba -> 226f
+        R.drawable.console_3ds -> 199f
         else -> null
     }
 
@@ -80,7 +80,7 @@ object ConsoleArt {
      * consoles) or the ones near [stockHue] (coloured consoles). Each keeps its brightness
      * relative to the body's average, so shading and highlights survive.
      */
-    fun recolor(src: Bitmap, stockHue: Float?, shell: Int, translucent: Boolean): Bitmap {
+    fun recolor(src: Bitmap, stockHue: Float?, shell: Int, translucent: Boolean, mask: BooleanArray? = null): Bitmap {
         val w = src.width
         val h = src.height
         val px = IntArray(w * h)
@@ -94,6 +94,7 @@ object ConsoleArt {
             val c = px[i]
             val a = c ushr 24
             if (a < 16) continue
+            if (mask != null && !mask[i]) continue
             val r = (c shr 16 and 255) / 255f
             val g = (c shr 8 and 255) / 255f
             val b = (c and 255) / 255f
@@ -103,9 +104,14 @@ object ConsoleArt {
             val sat = hsv[1]
             val wt = if (stockHue == null) {
                 1f - smooth(0.10f, 0.28f, sat)
+            } else if (stockHue < 0f) {
+                // any strongly coloured plastic (e.g. neon Joy-Con, two hues at once)
+                smooth(0.30f, 0.50f, sat) * smooth(0.12f, 0.22f, hsv[2])
             } else {
                 val d = abs(((hsv[0] - stockHue + 540f) % 360f) - 180f)
-                (1f - smooth(18f, 42f, d)) * smooth(0.06f, 0.18f, sat)
+                // (baked 3D atlases: screens and greys sit next to the shell, so ask for real colour)
+                val satLo = if (mask != null) 0.20f else 0.06f
+                (1f - smooth(18f, 42f, d)) * smooth(satLo, satLo + 0.12f, sat)
             }
             weight[i] = wt
             sumW += wt
