@@ -276,13 +276,13 @@ Rendered from downloaded models with `LENS=50 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORL
 | DS Lite (Black) | "Nintendo DS Lite" by Cianon, uid ca529eb7208746e89b7a28fd2246659d | CC BY 4.0 |
 | PSP-1000 | "Sony PSP" by Ilya Ostrovsky (strov), uid dca89d10ec304d0cab76837750df7761 | CC BY 4.0 |
 
-**3DS:** `UNIT=1 ROTZ=180 PYHOOK=hooks/tint.py`, fitted to the old photo's mask (az 20, el 52).
+**3DS:** `UNIT=1 ROTZ=180 PYHOOK=hooks/tint.py`, `CAM=20,52,64` (the angle a silhouette fit to the old photo found).
 
 - `HIDE="Touchpen,=Object_21,...,=Object_37"` drops the duplicate shells that darkened the top
   screen.
 - `MOVEOBJ="Object_12:0.69:0.70:0,Object_13:-0.69:-0.70:0"` puts two swapped parts back.
 - `TINT="$(cat recipes/3ds_tint.txt)"` shifts the body to Aqua Blue.
-- The render is 720x652. The power LED is at (0.668, 0.950), on the front edge under POWER.
+- The render is 720x677. The power LED is at (0.686, 0.970), on the front edge under POWER.
   The stock hue is 199.
 
 **DS Lite:** `UNIT=0.1 CAM=22,52,100`. The lid is opened 40° wider to about 150° with
