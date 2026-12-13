@@ -120,6 +120,39 @@ jobs:
             app/build/outputs/apk/release/app-armeabi-v7a-release.apk
             app/build/outputs/apk/release/app-x86_64-release.apk
 
+      # A branch push whose commit message contains [release] publishes the version in
+      # app/build.gradle.kts (fallbackName) as tag v<version> with these APKs, unless that tag exists.
+      - name: Publish GitHub Release from a [release] commit
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && contains(github.event.head_commit.message, '[release]')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$RETROHERO_KEYSTORE_PATH" ]; then
+            echo "ERROR: releases need the RETROHERO_KEYSTORE_B64 secret so APKs can update in-place."
+            exit 1
+          fi
+          NAME=$(sed -n 's/.*val fallbackName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          TAG="v${NAME}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null; then
+            echo "${TAG} already exists; nothing to publish."
+            exit 0
+          fi
+          OUT=app/build/outputs/apk
+          cp $OUT/release/app-arm64-v8a-release.apk "RetroHero-${TAG}-arm64.apk"
+          cp $OUT/release/app-armeabi-v7a-release.apk "RetroHero-${TAG}-armv7.apk"
+          cp $OUT/release/app-x86_64-release.apk "RetroHero-${TAG}-x86_64.apk"
+          cp $OUT/release/app-universal-release.apk "RetroHero-${TAG}-universal.apk"
+          cp $OUT/debug/app-universal-debug.apk "RetroHero-${TAG}-debug.apk"
+          gh release create "$TAG" \
+            "RetroHero-${TAG}-arm64.apk" \
+            "RetroHero-${TAG}-armv7.apk" \
+            "RetroHero-${TAG}-x86_64.apk" \
+            "RetroHero-${TAG}-universal.apk" \
+            "RetroHero-${TAG}-debug.apk" \
+            --target "$GITHUB_SHA" \
+            --title "RetroHero ${TAG}" \
+            --generate-notes
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
