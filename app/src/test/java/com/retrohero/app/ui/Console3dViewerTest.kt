@@ -176,4 +176,46 @@ class Console3dViewerTest {
         compose.mainClock.advanceTimeBy(400)
         save("console3d_polished_showcase.png")
     }
+
+    @Test
+    fun renderReal3dMultiAngleAndArticulatedShowcase() {
+        compose.setContent {
+            RetroHeroTheme {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF0E1016))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Row 1: Exact angles from user feedback (NES Right Profile + NES Rear-Left 3/4 + GBA Back)
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Console3dStageCanvas("nes", null, yawDeg = -84f, pitchDeg = -4f, modifier = Modifier.weight(1f).fillMaxSize())
+                        Console3dStageCanvas("nes", null, yawDeg = 148f, pitchDeg = -4f, modifier = Modifier.weight(1f).fillMaxSize())
+                        Console3dStageCanvas("gba", null, yawDeg = 176f, pitchDeg = 0f, modifier = Modifier.weight(1f).fillMaxSize())
+                    }
+                    // Row 2: Articulated 3D open lids / tray / door!
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Console3dStageCanvas("psx", null, yawDeg = -22f, pitchDeg = -10f, lidOpen = true, modifier = Modifier.weight(1f).fillMaxSize())
+                        Console3dStageCanvas("gc", null, yawDeg = -28f, pitchDeg = -8f, lidOpen = true, modifier = Modifier.weight(1f).fillMaxSize())
+                        Console3dStageCanvas("ps2", null, yawDeg = -28f, pitchDeg = -6f, lidOpen = true, modifier = Modifier.weight(1f).fillMaxSize())
+                    }
+                    // Row 3: PSP rear open UMD, NES open door, Switch + Game Boy
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Console3dStageCanvas("psp", null, yawDeg = 152f, pitchDeg = -4f, lidOpen = true, modifier = Modifier.weight(1f).fillMaxSize())
+                        Console3dStageCanvas("nes", null, yawDeg = -24f, pitchDeg = -4f, lidOpen = true, modifier = Modifier.weight(1f).fillMaxSize())
+                        Console3dStageCanvas("switch", null, yawDeg = -20f, pitchDeg = 0f, modifier = Modifier.weight(1f).fillMaxSize())
+                    }
+                    // Row 4: Translucent Atomic Purple N64 (3D PCB inside!), Dreamcast open lid, Game Boy DMG
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Console3dStageCanvas("n64", ConsoleEditions.find("n64.atomic"), yawDeg = -26f, pitchDeg = -8f, modifier = Modifier.weight(1f).fillMaxSize())
+                        Console3dStageCanvas("dc", null, yawDeg = -24f, pitchDeg = -8f, lidOpen = true, modifier = Modifier.weight(1f).fillMaxSize())
+                        Console3dStageCanvas("gb", null, yawDeg = -24f, pitchDeg = 0f, modifier = Modifier.weight(1f).fillMaxSize())
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(900)
+        save("console3d_real_meshes_audit.png")
+    }
 }

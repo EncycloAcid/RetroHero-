@@ -686,18 +686,26 @@ internal fun M3PhysicalBoxViewerSection(
             } else if (subject == PhysicalViewerSubject.CONSOLE) {
                 AnglePresetChip(
                     label = "3/4 View",
-                    active = !autoSpin && normYaw in 10f..55f,
+                    active = !autoSpin && abs(normYaw) in 12f..55f,
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        snapToAngle(22f, -6f)
+                        snapToAngle(-24f, 0f)
                     },
                 )
                 AnglePresetChip(
                     label = "Front",
-                    active = !autoSpin && abs(normYaw) < 10f,
+                    active = !autoSpin && abs(normYaw) < 12f,
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        snapToAngle(0f, 0f)
+                        snapToAngle(0f, 10f)
+                    },
+                )
+                AnglePresetChip(
+                    label = "Side",
+                    active = !autoSpin && abs(normYaw) in 62f..118f,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        snapToAngle(-86f, 4f)
                     },
                 )
                 AnglePresetChip(
@@ -705,17 +713,21 @@ internal fun M3PhysicalBoxViewerSection(
                     active = !autoSpin && abs(normYaw) > 145f,
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        snapToAngle(180f, 0f)
+                        snapToAngle(180f, 8f)
                     },
                 )
                 if (consoleProfile.supportsLidToggle) {
                     AnglePresetChip(
-                        label = if (consoleLidOpen) "Close Lid" else "Open Lid",
+                        label = if (consoleLidOpen) consoleProfile.closeLabel else consoleProfile.openLabel,
                         active = consoleLidOpen,
                         onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             consoleLidOpen = !consoleLidOpen
-                            if (abs(normYaw) > 95f) snapToAngle(18f, -6f)
+                            if (consoleProfile.consoleId == "psp" || consoleProfile.consoleId == "switch") {
+                                if (consoleLidOpen) snapToAngle(154f, 4f)
+                            } else if (abs(normYaw) > 95f) {
+                                snapToAngle(-22f, -6f)
+                            }
                         },
                     )
                 }
