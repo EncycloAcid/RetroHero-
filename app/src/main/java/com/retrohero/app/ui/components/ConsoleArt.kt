@@ -37,7 +37,7 @@ object ConsoleArt {
      */
     private fun stockHueFor(resId: Int): Float? = when (resId) {
         R.drawable.console_gc, R.drawable.console_gc_body, R.drawable.console_gc_lid -> 248f
-        R.drawable.console_gbc -> 262f
+        R.drawable.console_gbc -> 274f
         R.drawable.console_gba -> 236f
         R.drawable.console_3ds -> 198f
         else -> null

@@ -83,8 +83,10 @@ added below the back-shell ledge so the slot reads as open:
 
     GLTF=gbc/scene.gltf UNIT=100 LENS=25 NOFLOOR=1 HIDE=default.001 \
     ADDBOX="-0.0445:0.0445:-0.0534:-0.0376:0.0256:0.0565:#0A0A0C,-0.04:0.04:-0.049:-0.042:0.0256:0.031:#B08A3A" \
-    RECOLOR=Cheap_Toy_Plastic:#8A2BE2,Cheap_Toy_Plastic.003:#8A2BE2,Cheap_Toy_Plastic.004:#8A2BE2,Cheap_Toy_Plastic.001:#8A2BE2 \
-    TARGET=0,0,10 S=48 RX=1440 RY=1200 CAM=180,58,70 FIT=<zero mask 1200x1440> OUT=gbc.png python sfmodel.py
+    RECOLOR=Cheap_Toy_Plastic:#9A22C9:0.3,Cheap_Toy_Plastic.003:#9A22C9:0.3,Cheap_Toy_Plastic.004:#9A22C9:0.3,Cheap_Toy_Plastic.001:#9A22C9:0.3 \
+    ROTZ=180 FRONT=500 SWEEP=1.5 WORLD=0.45 \
+    TARGET=0,0,10 S=64 RX=1440 RY=1200 CAM=0,58,70 FIT=<zero mask 1200x1440> OUT=gbc.png python sfmodel.py
+    # (turned round so the softbox and sweep light the back; #9A22C9 lands at hue 274 after AgX)
     # crop to the alpha bbox -> 720 wide -> res/drawable-nodpi/console_gbc.webp (720x717)
 
 The slot lip (where the cart disappears) is at 40% of the image height and the opening spans

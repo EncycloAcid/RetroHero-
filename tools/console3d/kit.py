@@ -266,7 +266,7 @@ def _scene_verts(sc):
     if _VERTS is not None: return _VERTS
     dg = bpy.context.evaluated_depsgraph_get(); out = []
     for o in sc.objects:
-        if o.type not in ('MESH', 'FONT') or o.hide_render or getattr(o, 'is_shadow_catcher', False): continue
+        if o.type not in ('MESH', 'FONT') or o.hide_render or getattr(o, 'is_shadow_catcher', False) or not o.visible_camera: continue
         oe = o.evaluated_get(dg)
         try: me = oe.to_mesh()
         except Exception: continue
@@ -345,7 +345,7 @@ def frame_tight(sc, w, h, fill=0.94):
     """Zoom (focal length) and lens-shift so the model fills the frame; perspective is unchanged."""
     import numpy as np
     cam = sc.camera; cam.data.shift_x = cam.data.shift_y = 0
-    for _ in range(3):
+    for _ in range(6):
         m = _mask_render(sc, w, h); ys, xs = np.nonzero(m)
         bw, bh = (xs.max() - xs.min()) / w, (ys.max() - ys.min()) / h
         k = fill / max(bw, bh)
