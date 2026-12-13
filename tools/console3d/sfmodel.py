@@ -71,6 +71,11 @@ for i, spec in enumerate(filter(None, os.environ.get('ADDBOX', '').split(','))):
     v = spec.split(':'); x0, x1, y0, y1, z0, z1 = map(float, v[:6])
     o = box(f'addbox{i}', (x1 - x0, y1 - y0, z1 - z0), ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mat(f'addm{i}', srgb(v[6]), 0.7), bevel=0)
     o.parent = root
+# DECAL=png|x,y,z;x,y,z;x,y,z;x,y,z[|rough[|push]]#... : textured quad through TL,TR,BR,BL (import coords).
+for i, spec in enumerate(filter(None, os.environ.get('DECAL', '').split('#'))):
+    v = spec.split('|'); cs = [tuple(map(float, c.split(','))) for c in v[1].split(';')]
+    o = decal(f'decal{i}', cs, v[0], rough=float(v[2]) if len(v) > 2 else 0.4, push=float(v[3]) if len(v) > 3 else 0.004)
+    if o: o.parent = root
 root.rotation_euler = (0, 0, math.radians(float(os.environ.get('ROTZ', '0'))))
 bpy.context.view_layer.update()
 pts = [o.matrix_world @ Vector(c) for o in ms for c in o.bound_box]

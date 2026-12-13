@@ -194,3 +194,30 @@ The render is cropped to (212,17)-(1227,902) and scaled to 720x628.
 - **Slot:** the flaps meet at y 0.24, the front edge of the opening is at 0.275, and it's
   centred. The cart's lip clip uses 0.275.
 - **Power LED:** (0.099, 0.878).
+
+## Nintendo 64
+
+- **Model:** "N64" by eleksri0 on Sketchfab (uid 9e8ae956b60946638b2b7ccd24431d5e). It's
+  untextured, but the geometry is detailed.
+- **Licence:** CC BY 4.0.
+- **Colour:** recoloured charcoal `#2E2E31`, roughness 0.5.
+
+The model has no front logo window. `decals/n64_window.png` rebuilds it:
+
+- A black glossy panel.
+- The "N" cube logo, lifted and perspective-corrected from Evan-Amos's public-domain photo
+  `File:N64-Console-Set.png`.
+- "NINTENDO⁶⁴" set in Jost Bold.
+
+`decals/n64_led.png` is the LED lens. Both go on as 3D decals, using the `DECAL` option in
+`sfmodel.py`, on the front face (`y = -9.48`, import coords):
+
+    Y=-9.48; GLTF=n64/scene.gltf UNIT=0.4 LENS=30 NOFLOOR=1 TARGET=0,0,1.3 S=64 RX=1440 RY=900 \
+    CAM=0,35,70 FRONT=500 SWEEP=1.0 WORLD=0.5 RECOLOR="initialShadingGroup:#2E2E31:0.5" \
+    DECAL="decals/n64_window.png|-1.85,$Y,3.55;1.85,$Y,3.55;1.85,$Y,1.0;-1.85,$Y,1.0|0.15|-0.02#decals/n64_led.png|-0.26,$Y,0.75;0.26,$Y,0.75;0.26,$Y,0.5;-0.26,$Y,0.5|0.2|-0.02" \
+    FIT=<zero mask 900x1440> OUT=n64.png python sfmodel.py
+
+The render is cropped to (32,47)-(1407,852) and scaled to 720x422.
+
+- **Slot:** lip at 0.25, centre x 0.49.
+- **LED:** (0.500, 0.971).
