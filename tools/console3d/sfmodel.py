@@ -87,6 +87,8 @@ root.scale = (k * s[0], k * s[1], k * s[2])
 root.location = (-(mn.x + mx.x) / 2 * k * s[0], -(mn.y + mx.y) / 2 * k * s[1], -mn.z * k * s[2])
 print('ROOT', tuple(root.location), tuple(root.scale))
 bpy.context.view_layer.update()
+if os.environ.get('PYHOOK'): exec(open(os.environ['PYHOOK']).read())   # model-specific shader tweaks (sees root, ms)
+bpy.context.view_layer.update()
 _TARGET = tuple(float(v) for v in os.environ.get('TARGET', '0,0,3').split(','))
 studio(sc, target=_TARGET, cam_dist=80, cam_elev=30, cam_az=25, lens=80, samples=int(os.environ.get('S', '32')))
 import json as _json

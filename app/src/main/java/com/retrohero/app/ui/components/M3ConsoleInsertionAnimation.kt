@@ -1722,19 +1722,21 @@ private fun SwitchPhotoTopFlapStage(
 ) {
     val photo = rememberConsolePhoto(R.drawable.console_switch)
 
-    // Exact normalized measurements from console_grid_sheet_1.png (720x349): open flap spans x = 0.655..0.755 -> center 0.705!
-    val consoleW = 344f
-    val consoleH = consoleW * (349f / 720f) // 166.7dp
-    val consoleTopY = 154f
-    val slotCxFrac = 0.705f
-    val slotLipFrac = 0.295f
+    // 3D render of a laser scan of a real Switch (720x317), Joy-Cons tinted neon. The game-card flap
+    // stands open at x 0.714..0.808 (centre 0.761); the card drops in front of it, behind the top's
+    // front edge at 12.3% of the image height.
+    val consoleW = 320f
+    val consoleH = consoleW * (317f / 720f)
+    val consoleTopY = 160f
+    val slotCxFrac = 0.761f
+    val slotLipFrac = 0.123f
     val slotLipY = consoleTopY + consoleH * slotLipFrac // 203.2dp
     val slotOffsetX = (slotCxFrac - 0.5f) * consoleW // +70.5dp
 
-    val cardW = 60f
-    val cardH = 74f
+    val cardW = 46f
+    val cardH = 60f
     val startY = 26f
-    val endY = slotLipY - 10f
+    val endY = slotLipY - 10f + SWITCH_CARD_SINK
     val yDp = startY + (endY - startY) * frame.insertDepth + frame.latchMotion * 5f
 
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
@@ -1784,10 +1786,10 @@ private fun SwitchPhotoTopFlapStage(
                     drawPhotoCentered(photo, left, top, cw, ch)
                 }
                 if (frame.ledGlow > 0.04f) {
-                    val scrL = left + cw * 0.22f
-                    val scrT = top + ch * 0.36f
-                    val scrW = cw * 0.56f
-                    val scrH = ch * 0.50f
+                    val scrL = left + cw * 0.220f
+                    val scrT = top + ch * 0.233f
+                    val scrW = cw * 0.564f
+                    val scrH = ch * 0.637f
                     drawRoundRect(
                         brush = Brush.radialGradient(
                             0f to Color(0xFFE60012).copy(alpha = 0.55f * frame.ledGlow),
@@ -1806,6 +1808,8 @@ private fun SwitchPhotoTopFlapStage(
         }
     }
 }
+
+private const val SWITCH_CARD_SINK = 0f
 
 // =================================================================================================
 // 6. REAL PLAYSTATION 1 & GAMECUBE (Photorealistic Open-Lid Photos!) + DREAMCAST / SATURN

@@ -221,3 +221,30 @@ The render is cropped to (32,47)-(1407,852) and scaled to 720x422.
 
 - **Slot:** lip at 0.25, centre x 0.49.
 - **LED:** (0.500, 0.971).
+
+## Nintendo Switch
+
+- **Model:** "Nintendo Switch 3D Scan in Full Color" by Laserdesign on Sketchfab
+  (uid d342eadd37684f4ca36252e2ee0289d5). It's a laser scan of a grey-Joy-Con Switch.
+- **Licence:** CC BY-NC 4.0.
+
+`hooks/switch_neon.py`, run through the new `PYHOOK` option, works on the scan's single mesh by
+position:
+
+- It tints the Joy-Con shells neon blue (`x < -54.6 mm`) and neon red (`x > 118.7 mm`).
+- It leaves the raised sticks and buttons dark.
+- It makes the front glass glossy black.
+
+`ADDBOX` adds the game-card flap, standing open, and the black slot opening at the real spot on
+the top edge (x 82–105 mm):
+
+    GLTF=switch/scene.gltf UNIT=0.06 LENS=30 NOFLOOR=1 TARGET=0,0,3 S=64 RX=1440 RY=800 CAM=0,24,70 \
+    FRONT=500 SWEEP=1.5 WORLD=0.5 PYHOOK=hooks/switch_neon.py \
+    ADDBOX="82.5:105.5:10.3:11.8:61.0:70.5:#1A1A1C,83.5:104.5:3.2:10.2:60.95:61.2:#060606" \
+    FIT=<zero mask 900x1440> OUT=switch.png python sfmodel.py
+
+The render is cropped to (34,98)-(1406,703) and scaled to 720x317.
+
+- **Flap:** x 0.714–0.808, centre 0.761.
+- **Card lip:** 0.123, at the front edge of the top.
+- **Screen glow rect:** (0.220, 0.233, 0.564, 0.637).
