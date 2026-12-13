@@ -262,3 +262,18 @@ Wikimedia Commons.
 None of the PSP models has an openable UMD door, and a closed back reads as a black slab. So the
 stage shows the front: the UMD drops in behind the console, which is where the back door is. The
 green POWER lamp is at (0.931, 0.649). The old body and door layers are gone.
+
+## 3DS and DS Lite (front photos)
+
+These are Evan-Amos's public-domain photos from Wikimedia Commons, cropped to their alpha and
+scaled to 720 wide:
+
+- `console_3ds.webp` (720x652) from `File:Nintendo-3DS-AquaOpen.png`. Its stock hue is 196.
+- `console_nds.webp` (720x598) from `File:Nintendo-DS-Lite-Black-Open.png`. This replaces the
+  white DS Lite back render above.
+
+The game-card slot is on the back edge under the hinge. The stage shows the open console from
+the front, and the card drops in behind the upper screen. The power LEDs are at:
+
+- 3DS: (0.578, 0.937), on the front edge under POWER.
+- DS Lite: (0.829, 0.580), at the hinge's right end.

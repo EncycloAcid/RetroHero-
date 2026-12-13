@@ -1147,128 +1147,81 @@ private fun Ds3dsPhotoSlot1Stage(
     val is3ds = hwSpec.systemId == "3ds"
     val photo = rememberConsolePhoto(if (is3ds) R.drawable.console_3ds else R.drawable.console_nds)
 
-    // Measured exact normalized coordinates from console_grid_sheet_1.png
-    val consoleW = 336f
-    val consoleH = if (is3ds) consoleW * (327f / 720f) else consoleW * (260f / 720f)
-    val consoleTopY = if (is3ds) 76f else 84f
-    // DS Lite: 3D render of the back (720x260); Slot-1 centred, its top edge at 88.3%.
-    val slotTopFrac = if (is3ds) 0.435f else 0.883f
-    val slotTopY = consoleTopY + consoleH * slotTopFrac
-    val ledXFrac = if (is3ds) 0.90f else 0.07f
-    val ledYFrac = if (is3ds) 0.53f else 0.62f
+    // Real photos of the open consoles (Evan-Amos, public domain): 3DS Aqua Blue (720x652) and
+    // DS Lite (720x598). The game-card slot is on the back edge, under the hinge, so from the
+    // front the card drops in behind the upper screen and is hidden once it's in.
+    val consoleW = if (is3ds) 290f else 300f
+    val consoleH = consoleW * (if (is3ds) 652f else 598f) / 720f
+    val consoleTopY = if (is3ds) 92f else 96f
+    val slotCxFrac = if (is3ds) 0.47f else 0.52f
+    val slotOffsetX = (slotCxFrac - 0.5f) * consoleW
+    // Power LEDs: the 3DS one is on the front edge under POWER, the DS Lite's on the hinge's right end.
+    val ledXFrac = if (is3ds) 0.578f else 0.829f
+    val ledYFrac = if (is3ds) 0.937f else 0.580f
 
-    // DS/3DS Game Card lies flat (pins first, label facing UP!) & slides straight forward into Slot-1!
-    val cardSizeDp = if (is3ds) 128f else 120f
-    val startY = slotTopY + 34f
-    val endY = slotTopY - cardSizeDp * 0.56f
-    val yDp = startY + (endY - startY) * frame.insertDepth - frame.latchMotion * 7.5f
-    val cardScale = 1.05f - frame.insertDepth * 0.15f
-    val cardAlpha = if (frame.insertDepth > 0.92f) {
-        (1f - ((frame.insertDepth - 0.92f) / 0.08f) * 0.55f).coerceIn(0.45f, 1f)
-    } else 1f
+    val cardBox = DS_CARD_BOX
+    val cardTopInset = cardBox * (1f - DS_CARD_FILL) * 0.5f
+    val startY = 4f
+    // Seated: the card's top sits a little below the top of the upper screen, out of sight.
+    val endY = consoleTopY + 40f - cardTopInset
+    val yDp = startY + (endY - startY) * frame.insertDepth - frame.latchMotion * 4f
+    val clipH = consoleTopY + consoleH * 0.45f
 
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
-        // Layer 1: Full real photorealistic Nintendo DS Lite / 3DS + soft grounded shadow
+        Canvas(Modifier.fillMaxSize()) {
+            val top = consoleTopY.dp.toPx()
+            val cw = consoleW.dp.toPx()
+            val ch = consoleH.dp.toPx()
+            drawConsoleShadow(size.width * 0.5f, top + ch + 2.dp.toPx(), cw * 0.96f, 24.dp.toPx())
+            if (photo == null) drawNdsOr3dsConsoleBack(hwSpec, frame)
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(clipH.dp)
+                .clipToBounds(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Physical3dStageCanvas(
+                subject = PhysicalViewerSubject.GAME_MEDIA,
+                spec = spec,
+                textures = textures,
+                boxAspect = spec.mediaKind.defaultAspect,
+                // Upright, label to the viewer, tipping back a little as it goes in.
+                yawDeg = frame.mediaYawDeg * 0.5f,
+                pitchDeg = 6f + 10f * frame.insertDepth,
+                floorShadow = false,
+                modifier = Modifier
+                    .offset(x = slotOffsetX.dp, y = yDp.dp)
+                    .size(cardBox.dp),
+            )
+        }
+
         Canvas(Modifier.fillMaxSize()) {
             val left = (size.width - consoleW.dp.toPx()) * 0.5f
             val top = consoleTopY.dp.toPx()
             val cw = consoleW.dp.toPx()
             val ch = consoleH.dp.toPx()
-            drawConsoleShadow(size.width * 0.5f, top + ch + 10.dp.toPx(), cw * 1.02f, 28.dp.toPx())
             if (photo != null) {
                 drawPhotoCentered(photo, left, top, cw, ch)
             } else {
-                drawNdsOr3dsConsoleBack(hwSpec, frame)
-            }
-            // Subtle grounded drop shadow beneath the flat gliding DS / 3DS Game Card
-            val shadowAlpha = (0.48f * (1f - frame.insertDepth * 0.65f)).coerceIn(0f, 0.5f)
-            if (shadowAlpha > 0.04f) {
-                val scx = size.width * 0.5f
-                val scy = (yDp + cardSizeDp * 0.56f).dp.toPx()
-                val sw = (cardSizeDp * 0.62f * cardScale).dp.toPx()
-                val sh = (cardSizeDp * 0.22f * cardScale).dp.toPx()
-                drawOval(
-                    brush = Brush.radialGradient(
-                        0f to Color.Black.copy(alpha = shadowAlpha),
-                        1f to Color.Transparent,
-                        center = Offset(scx, scy),
-                        radius = (sw * 0.62f).coerceAtLeast(12f),
-                    ),
-                    topLeft = Offset(scx - sw * 0.5f, scy - sh * 0.5f),
-                    size = Size(sw, sh),
-                )
-            }
-        }
-
-        // Layer 2: Real 3D DS / 3DS Game Card sliding flat horizontally into Slot-1!
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawWithContent {
-                    clipRect(top = slotTopY.dp.toPx()) {
-                        this@drawWithContent.drawContent()
-                    }
-                },
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(cardSizeDp.dp)
-                    .offset(y = yDp.dp)
-                    .graphicsLayer {
-                        scaleX = cardScale
-                        scaleY = cardScale
-                        rotationZ = 180f // Pairs with pitchDeg = -58f: gold pins enter Slot-1 FIRST, label faces UP!
-                        alpha = cardAlpha
-                    },
-            ) {
-                Physical3dStageCanvas(
-                    subject = PhysicalViewerSubject.GAME_MEDIA,
-                    spec = spec,
-                    textures = textures,
-                    boxAspect = spec.mediaKind.defaultAspect,
-                    yawDeg = frame.mediaYawDeg,
-                    pitchDeg = frame.mediaPitchDeg,
-                    floorShadow = false,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-
-        // Layer 3: Upper lip of the real DS/3DS photo + subtle slot AO shadow + additive glowing hinge LED!
-        Canvas(Modifier.fillMaxSize()) {
-            val left = (size.width - consoleW.dp.toPx()) * 0.5f
-            val top = consoleTopY.dp.toPx()
-            val cw = consoleW.dp.toPx()
-            val ch = consoleH.dp.toPx()
-            val clipY = slotTopY.dp.toPx()
-            if (photo != null) {
-                clipRect(bottom = clipY) {
-                    drawPhotoCentered(photo, left, top, cw, ch)
-                }
-            } else {
                 drawNdsOr3dsConsoleFront(hwSpec, frame)
-            }
-            if (frame.insertDepth > 0.25f) {
-                val slotW = cw * (if (is3ds) 0.26f else 0.263f)
-                drawLine(
-                    color = Color.Black.copy(alpha = 0.52f * frame.insertDepth),
-                    start = Offset(size.width * 0.5f - slotW * 0.5f, clipY + 1.dp.toPx()),
-                    end = Offset(size.width * 0.5f + slotW * 0.5f, clipY + 1.dp.toPx()),
-                    strokeWidth = 3.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
             }
             drawPhotoLedBloom(
                 center = Offset(left + cw * ledXFrac, top + ch * ledYFrac),
                 color = hwSpec.ledColor,
                 glow = frame.ledGlow,
-                radiusPx = 3.4.dp.toPx(),
-                haloPx = 20.dp.toPx(),
+                radiusPx = 2.6.dp.toPx(),
+                haloPx = 14.dp.toPx(),
             )
         }
     }
 }
+
+// DS/3DS stage: the card's square box (dp) and the share of it the card fills.
+private const val DS_CARD_BOX = 120f
+private const val DS_CARD_FILL = 0.66f
 
 // =================================================================================================
 // 2. REAL 1985 NES-001 — Photorealistic Open Flip-Door + Horizontal Slide + ZIF Click + Door Shut!
