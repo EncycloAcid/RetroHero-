@@ -45,7 +45,7 @@ object ConsoleDrawings {
 
     fun layout(console: String): DrawnConsoleLayout? = when (console) {
         // Photographed consoles: height of the 720 px wide photo, then the slot and power light.
-        "sms" -> DrawnConsoleLayout(351, 0.67f, 0.17f, 0.09f, 0.43f, 150f, 120f)
+        "sms" -> DrawnConsoleLayout(364, 0.68f, 0.20f, 0.115f, 0.465f, 150f, 120f)
         "gg" -> DrawnConsoleLayout(436, 0.50f, 0.05f, 0.28f, 0.30f, 112f, 100f)
         "32x" -> DrawnConsoleLayout(569, 0.50f, 0.10f, 0.20f, 0.66f, 150f, 134f)
         "vb" -> DrawnConsoleLayout(670, 0.50f, 0.06f, 0.16f, 0.22f, 120f, 120f)
@@ -54,7 +54,7 @@ object ConsoleDrawings {
         "ws" -> DrawnConsoleLayout(509, 0.50f, 0.07f, 0.75f, 0.62f, 104f, 92f)
         "pce" -> DrawnConsoleLayout(453, 0.48f, 0.45f, 0.12f, 0.62f, 96f, 92f)
         "neogeo" -> DrawnConsoleLayout(462, 0.48f, 0.30f, 0.22f, 0.74f, 184f, 150f)
-        "atari2600" -> DrawnConsoleLayout(440, 0.54f, 0.27f, 0.38f, 0.18f, 120f, 132f)
+        "atari2600" -> DrawnConsoleLayout(437, 0.55f, 0.30f, 0.31f, 0.165f, 120f, 132f)
         "atari7800" -> DrawnConsoleLayout(526, 0.49f, 0.29f, 0.10f, 0.55f, 120f, 132f)
         "coleco" -> DrawnConsoleLayout(376, 0.57f, 0.47f, 0.86f, 0.80f, 120f, 120f)
         "jaguar" -> DrawnConsoleLayout(424, 0.60f, 0.27f, 0.51f, 0.62f, 150f, 120f)

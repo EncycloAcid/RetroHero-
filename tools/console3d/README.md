@@ -374,6 +374,21 @@ The camera is nearly frontal, so the lid comes out close to an axis-aligned rect
   the lid corners. That gives the rounded rectangle (422,36)-(692,196), corner 26.
 - **Lamp:** the ACCESS lamp is at (422,251).
 
+## Atari 2600 and Master System (3D renders)
+
+These two use `DrawnConsoleLayout` in `ConsoleDrawings.kt`, not a `PhotoLidSpec`. The layout
+gives the slot centre and lip and the lamp position as fractions of the 720-wide crop.
+
+- **`console_atari2600.webp` (720x437):** "Atari 2600" by vm-models, uid
+  d02fe33dee524447b7dd00e7ca939cc4 (Sketchfab, CC BY 4.0). This is the four-switch woodgrain
+  model.
+  - Settings: `UNIT=100 HIDE=controller,cable LENS=50 CAM=31,36.2,142` with a zero mask.
+  - Layout: slot (0.55, 0.30), lamp (0.31, 0.165).
+- **`console_sms.webp` (720x364):** "Sega Master System" by dark_igorek, uid
+  0ec998c9b9de4e7f956cab56bbca3c0f (Sketchfab, CC BY 4.0).
+  - Settings: `UNIT=100 HIDE="cable,card,cartridge,control_pad,floor" CAM=24,35.5,172`.
+  - Layout: slot (0.68, 0.20), lamp (0.115, 0.465).
+
 ## GameCube (DOL-001)
 
 - **Model:** "Gamecube With Controller" by ZodaSG on Sketchfab
