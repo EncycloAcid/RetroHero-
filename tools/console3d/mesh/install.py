@@ -22,9 +22,12 @@ def shell_mask(binf, W, H):
         if roles[m] in (0, 1):
             dr.polygon([(uv[k][0] * W, uv[k][1] * H) for k in (a, b, c)], fill=255)
     return im.filter(ImageFilter.MaxFilter(5))
+LIFT = {'vectrex': 22, 'channelf': 12, 'zxspectrum': 16}
 for id in sys.argv[1:]:
     shutil.copy(f'{SRC}/{id}.bin', f'{D}/{id}.bin')
     tex = np.load(f'{SRC}/{id}_tex.npy')
+    if id in LIFT:   # pure-black sources would render as a hole: lift the black level to dark plastic
+        tex = (LIFT[id] + tex.astype(np.float32) * (255 - LIFT[id]) / 255).astype(np.uint8)
     Image.fromarray(tex).save(f'{D}/{id}.webp', quality=86, method=6)
     m = shell_mask(f'{SRC}/{id}.bin', tex.shape[1], tex.shape[0])
     m.convert('1').save(f'{D}/{id}_mask.png', optimize=True)

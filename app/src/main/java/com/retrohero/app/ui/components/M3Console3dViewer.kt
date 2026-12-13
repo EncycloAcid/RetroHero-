@@ -321,6 +321,101 @@ internal data class Console3dProfile(
                     releaseYear = 1999, mediaLabel = "WS Cartridge", isHandheld = true,
                     rearPorts = listOf(ConsoleRearPort.CART_BAY, ConsoleRearPort.BATTERY_DOOR),
                 )
+                "psvita" -> Console3dProfile(
+                    consoleId = id, modelCode = "PCH-1000", manufacturer = "Sony Computer Entertainment",
+                    releaseYear = 2011, mediaLabel = "Vita Game Card", isHandheld = true,
+                    rearPorts = listOf(ConsoleRearPort.CART_BAY, ConsoleRearPort.USB),
+                )
+                "intellivision" -> Console3dProfile(
+                    consoleId = id, modelCode = "2609", manufacturer = "Mattel Electronics",
+                    releaseYear = 1979, mediaLabel = "Intellivision Cartridge", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.AC_IN, ConsoleRearPort.RF_OUT),
+                )
+                "vectrex" -> Console3dProfile(
+                    consoleId = id, modelCode = "HP-3000", manufacturer = "General Consumer Electronics",
+                    releaseYear = 1982, mediaLabel = "Vectrex Cartridge", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.AC_IN, ConsoleRearPort.EXPANSION_BAY),
+                )
+                "msx" -> Console3dProfile(
+                    consoleId = id, modelCode = "DPC-200", manufacturer = "Daewoo / Microsoft",
+                    releaseYear = 1985, mediaLabel = "MSX Cartridge", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.DC_IN, ConsoleRearPort.RF_OUT, ConsoleRearPort.PARALLEL_IO),
+                )
+                "c64" -> Console3dProfile(
+                    consoleId = id, modelCode = "C64", manufacturer = "Commodore Business Machines",
+                    releaseYear = 1982, mediaLabel = "Cartridge / 5.25\" Disk", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.DC_IN, ConsoleRearPort.RF_OUT, ConsoleRearPort.SERIAL_IO, ConsoleRearPort.EXPANSION_BAY),
+                )
+                "amiga" -> Console3dProfile(
+                    consoleId = id, modelCode = "A500", manufacturer = "Commodore",
+                    releaseYear = 1987, mediaLabel = "3.5\" Floppy", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.DC_IN, ConsoleRearPort.RCA_AV, ConsoleRearPort.PARALLEL_IO, ConsoleRearPort.SERIAL_IO),
+                )
+                "cdi" -> Console3dProfile(
+                    consoleId = id, modelCode = "CDI 450", manufacturer = "Philips",
+                    releaseYear = 1994, mediaLabel = "CD-i Disc", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.DC_IN, ConsoleRearPort.RCA_AV),
+                )
+                "channelf" -> Console3dProfile(
+                    consoleId = id, modelCode = "System II", manufacturer = "Fairchild Camera and Instrument",
+                    releaseYear = 1979, mediaLabel = "Videocart", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.AC_IN, ConsoleRearPort.RF_OUT),
+                )
+                "zxspectrum" -> Console3dProfile(
+                    consoleId = id, modelCode = "ZX Spectrum 48K", manufacturer = "Sinclair Research",
+                    releaseYear = 1982, mediaLabel = "Cassette Tape", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.DC_IN, ConsoleRearPort.RF_OUT, ConsoleRearPort.EXPANSION_BAY),
+                )
+                "amstradcpc" -> Console3dProfile(
+                    consoleId = id, modelCode = "CPC 6128", manufacturer = "Amstrad",
+                    releaseYear = 1985, mediaLabel = "3\" Disk", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.DC_IN, ConsoleRearPort.PARALLEL_IO, ConsoleRearPort.EXPANSION_BAY),
+                )
+                "atarist" -> Console3dProfile(
+                    consoleId = id, modelCode = "1040STE", manufacturer = "Atari Corp.",
+                    releaseYear = 1989, mediaLabel = "3.5\" Floppy", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.AC_IN, ConsoleRearPort.RF_OUT, ConsoleRearPort.PARALLEL_IO, ConsoleRearPort.SERIAL_IO),
+                )
+                "x68000" -> Console3dProfile(
+                    consoleId = id, modelCode = "CZ-600C", manufacturer = "Sharp Corporation",
+                    releaseYear = 1987, mediaLabel = "5.25\" Floppy", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.AC_IN, ConsoleRearPort.RCA_AV, ConsoleRearPort.PARALLEL_IO),
+                )
+                "pc98" -> Console3dProfile(
+                    consoleId = id, modelCode = "PC-9801UX", manufacturer = "NEC",
+                    releaseYear = 1987, mediaLabel = "Floppy Disk", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.AC_IN, ConsoleRearPort.PARALLEL_IO, ConsoleRearPort.SERIAL_IO),
+                )
+                "gw" -> Console3dProfile(
+                    consoleId = id, modelCode = "OC-22", manufacturer = "Nintendo Co., Ltd.",
+                    releaseYear = 1981, mediaLabel = "Built-in Game", isHandheld = true,
+                    rearPorts = listOf(ConsoleRearPort.BATTERY_DOOR, ConsoleRearPort.KICKSTAND),
+                )
+                "3do" -> Console3dProfile(
+                    consoleId = id, modelCode = "FZ-1", manufacturer = "Panasonic",
+                    releaseYear = 1993, mediaLabel = "3DO CD-ROM", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.AC_IN, ConsoleRearPort.RCA_AV, ConsoleRearPort.EXPANSION_BAY),
+                )
+                "odyssey2" -> Console3dProfile(
+                    consoleId = id, modelCode = "Odyssey²", manufacturer = "Magnavox",
+                    releaseYear = 1978, mediaLabel = "Odyssey² Cartridge", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.AC_IN, ConsoleRearPort.RF_OUT),
+                )
+                "pcfx" -> Console3dProfile(
+                    consoleId = id, modelCode = "PC-FX", manufacturer = "NEC Home Electronics",
+                    releaseYear = 1994, mediaLabel = "PC-FX CD-ROM", isHandheld = false,
+                    rearPorts = listOf(ConsoleRearPort.AC_IN, ConsoleRearPort.RCA_AV, ConsoleRearPort.EXPANSION_BAY),
+                )
+                "supervision" -> Console3dProfile(
+                    consoleId = id, modelCode = "WDL-1001", manufacturer = "Watara",
+                    releaseYear = 1992, mediaLabel = "Supervision Cartridge", isHandheld = true,
+                    rearPorts = listOf(ConsoleRearPort.CART_BAY, ConsoleRearPort.BATTERY_DOOR),
+                )
+                "pokemini" -> Console3dProfile(
+                    consoleId = id, modelCode = "MIN-001", manufacturer = "Nintendo Co., Ltd.",
+                    releaseYear = 2001, mediaLabel = "Pokémon mini Game Pak", isHandheld = true,
+                    rearPorts = listOf(ConsoleRearPort.CART_BAY, ConsoleRearPort.BATTERY_DOOR),
+                )
                 else -> Console3dProfile(
                     consoleId = id, modelCode = id.uppercase(), manufacturer = "Retro Hardware",
                     releaseYear = 1995, mediaLabel = "Game Media", isHandheld = false,
@@ -353,7 +448,7 @@ internal fun Console3dStageCanvas(
 ) {
     val profile = remember(console) { Console3dProfile.forConsole(console) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val mesh = remember(profile.consoleId) { Console3dModelLibrary.meshFor(profile.consoleId, context.applicationContext) }
+    val mesh = remember(console) { Console3dModelLibrary.meshFor(console, context.applicationContext) }
     val renderer = remember { Console3dRenderer(width = 540, height = 540) }
 
     val openProgress by animateFloatAsState(
@@ -605,7 +700,7 @@ internal fun M3Console3dInspectorDialog(
                 }
 
                 Console3dStageCanvas(
-                    console = profile.consoleId,
+                    console = console,
                     edition = preview,
                     yawDeg = effectiveYaw,
                     pitchDeg = effectivePitch,

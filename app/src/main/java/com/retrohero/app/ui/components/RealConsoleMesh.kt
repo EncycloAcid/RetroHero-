@@ -29,6 +29,12 @@ internal object RealConsoleMesh {
     /** Source models whose faces are wound inconsistently. */
     private val DOUBLE_SIDED = setOf("wii")
 
+    /** Handhelds whose real model lies face up: start the camera higher so the screen is in view. */
+    private val FLAT_VIEW = mapOf(
+        "ws" to 44f, "ngp" to 44f, "lynx" to 40f, "gg" to 40f, "psvita" to 46f,
+        "gw" to 48f, "supervision" to 46f, "pokemini" to 48f,
+    )
+
     fun load(context: Context, console: String, procedural: ConsoleMesh3d?): ConsoleMesh3d? {
         cache.get(console)?.let { return it }
         if (console in missing) return null
@@ -44,7 +50,7 @@ internal object RealConsoleMesh {
                 m.recycle()
                 if (tex != null && m.width == tex.width && m.height == tex.height) BooleanArray(px.size) { (px[it] shr 8 and 255) > 127 } else null
             }
-            parse(bytes, tex, procedural, stockHueFor(console), mask, console in DOUBLE_SIDED)
+            parse(bytes, tex, procedural, stockHueFor(console), mask, console in DOUBLE_SIDED, FLAT_VIEW[console])
         }.getOrNull()
         if (mesh == null) { missing += console; return null }
         cache.put(console, mesh)
@@ -62,7 +68,7 @@ internal object RealConsoleMesh {
         else -> null
     }
 
-    fun parse(bytes: ByteArray, texture: Bitmap?, procedural: ConsoleMesh3d?, stockHue: Float?, shellMask: BooleanArray? = null, doubleSided: Boolean = false): ConsoleMesh3d {
+    fun parse(bytes: ByteArray, texture: Bitmap?, procedural: ConsoleMesh3d?, stockHue: Float?, shellMask: BooleanArray? = null, doubleSided: Boolean = false, elevation: Float? = null): ConsoleMesh3d {
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val magic = ByteArray(4).also { b.get(it) }
         require(String(magic) == "RHM1") { "not a RetroHero mesh" }
@@ -115,7 +121,7 @@ internal object RealConsoleMesh {
             joints = joints,
             decals = emptyList(),
             leds = ledList,
-            defaultElevationDeg = procedural?.defaultElevationDeg ?: elev,
+            defaultElevationDeg = elevation ?: procedural?.defaultElevationDeg ?: elev,
             defaultYawDeg = procedural?.defaultYawDeg ?: yaw,
             boundingRadius = 1f,
             minY = minY,

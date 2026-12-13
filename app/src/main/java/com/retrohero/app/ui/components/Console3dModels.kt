@@ -22,6 +22,9 @@ internal object Console3dModelLibrary {
         val id = ConsoleEditions.consoleOf(systemId)
         val procedural = meshFor(systemId)
         if (context == null) return procedural
+        // Systems that share a console family (SG-1000, SuperGrafx, Atari 5200...) can ship their own model.
+        val own = systemId.lowercase(java.util.Locale.US)
+        if (own != id) RealConsoleMesh.load(context, own, procedural)?.let { return it }
         return RealConsoleMesh.load(context, id, procedural) ?: procedural
     }
 

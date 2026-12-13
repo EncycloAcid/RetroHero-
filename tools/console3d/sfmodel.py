@@ -9,6 +9,13 @@ ms = [o for o in sc.objects if o.type == 'MESH']
 for pat in filter(None, os.environ.get('HIDE', '').split(',')):
     for o in ms:
         if (o.name == pat[1:]) if pat.startswith('=') else (pat in o.name): o.hide_render = True   # '=name' matches exactly
+# HIDEOUT=x0:x1:y0:y1:z0:z1 hides meshes whose bounding-box centre (import coords) lies outside the box
+_ho = os.environ.get('HIDEOUT')
+if _ho:
+    b_ = list(map(float, _ho.split(':')))
+    for o in ms:
+        c_ = sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8
+        if not all(b_[2 * i] <= c_[i] <= b_[2 * i + 1] for i in range(3)): o.hide_render = True
 ms = [o for o in ms if not o.hide_render]
 # RECOLOR=mat:hex[:rough],... replaces a material's base colour (texture unlinked)
 for spec in filter(None, os.environ.get('RECOLOR', '').split(',')):

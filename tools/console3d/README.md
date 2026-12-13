@@ -589,3 +589,44 @@ beyond the published size.
   licence CC BY 4.0. Its faces are wound inconsistently, so the app draws it double-sided.
 - "Nintendo Wii U" by joshuagoldenburgh on Sketchfab (uid 2b1d5f3a3c1e4ee59cd40d50ba1e2922),
   licence CC BY 4.0. It is exported with `ENGROTY=-90`.
+
+### More systems from downloaded models
+
+All of these are CC BY 4.0 on Sketchfab. Each is cut down to the console itself
+(`HIDEOUT` box or `HIDE`) and set up in `mesh/blends.sh`.
+
+| System | App id | Model | Author | Sketchfab uid |
+|---|---|---|---|---|
+| PlayStation Vita (PCH-1000) | `psvita` | "PS Vita" | mxiv | d0241d08cee04a169148c275cecc1a5b |
+| SG-1000 | `sg1000` | "Sega SG-1000" | marcllobet | 3efdf97d1d6c48c98bdaa01d100f95bd |
+| Intellivision | `intellivision` | "Matel - Intellivision" | digitalheritageaustralia | 28b8c481499244f7a6259893bb29e077 |
+| Vectrex | `vectrex` | "Vectrex From Sanic R" | sanicteam | 190b8da905b14a6e8cb02b39ec98920a |
+| MSX (Daewoo DPC-200) | `msx` | "MSX DCP-200" | adelin | 37e420cf17ba4092a1e817c998522555 |
+| Commodore 64 | `c64` | "Commodore 64 \|\| Computer" | dark_igorek | 3da4b1bade284fdb94d34573e9ff7002 |
+| Amiga 500 | `amiga` | "Commodore Amiga 500 \|\| Computer" | dark_igorek | 9c21f636edd44371ac81ce1c3ff6c987 |
+| Philips CD-i 450 | `cdi` | "Philips CD-i 450 (Low Poly)" | jappawakka | 3186b09a0d67448b957ce7958300c4c6 |
+| Channel F System II | `channelf` | "Fairchild CHANNEL F Sytem II" | denisstephane | 065f8fdd4a7a434baaa7e6026936e9d3 |
+| ZX Spectrum 48K | `zxspectrum` | "ZX Spectrum 48K" | MaaB | a657d72420c44e0b8402179e6d061182 |
+| Amstrad CPC 6128 | `amstradcpc` | "AMSTRAD CPC 6128" | denisstephane | 877bbe563043437b9db029bf867ed0f0 |
+| Atari 1040 STE | `atarist` | "Atari 1040 STe" | comPVter | 97ee081591da4cba96cd9b8849b53c73 |
+| Sharp X68000 | `x68000` | "Sharp X68000" | hendanagugar | 6f3785f6d89b4907a1830d4ec921cbcd |
+| NEC PC-9801UX | `pc98` | "PC-9801UX" | darekagomi | 2befdff3817c4b1f86373149f3328e2f |
+| Game & Watch Octopus (OC-22) | `gw` | "Nintendo Game & Watch Octopus Oc-22" | Natali_Voitova | db5974c776744a16b9e0fe4dca5abaf0 |
+
+Notes:
+- **`hooks/pca.py`** squares up models that were saved at an angle, using the principal axes of their vertices.
+  - The Game & Watch and the Atari STE use it.
+  - `PCAFACE` and `PCAUP` hint which way the face and the top edge point.
+- **`install.py`'s `LIFT`** raises the black level of sources whose black plastic baked as pure black: the Vectrex, Channel F and ZX Spectrum.
+
+### Built from scratch: 3DO, Atari 5200, Odyssey², PC-FX, Supervision, Pokémon mini
+
+These are `proc/3do.py`, `proc/atari5200.py`, `proc/odyssey2.py`, `proc/pcfx.py`, `proc/supervision.py` and `proc/pokemini.py`.
+- They are modelled from Evan-Amos's public-domain photos on Wikimedia Commons:
+  - 3DO-FZ1-Console-Set
+  - Atari-5200-4-Port-Console-FL
+  - Magnavox-Odyssey-2-Console-Set
+  - PC-FX-Console-Set
+  - Watara-Supervision-Tilted
+- The Pokémon mini is modelled from the Commons photo PokemonMini.JPG.
+- Build them with `mesh/blends.sh proc2`.

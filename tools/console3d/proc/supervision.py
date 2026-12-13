@@ -1,0 +1,32 @@
+# Watara Supervision (1992), flexible-neck original, lying flat. About 14 x 17 x 3 cm. Built from photos.
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pk import *
+gry = mat('gry', srgb('#9b9b9d'), 0.45, coat=0.08)
+gry2 = mat('gry2', srgb('#8a8a8c'), 0.5)
+bez = mat('bez', srgb('#1b1b1e'), 0.3, coat=0.2)
+lcd = mat('lcd', srgb('#a3a85a'), 0.45)
+btn = mat('btn', srgb('#2a2a2c'), 0.35, coat=0.3)
+teal = mat('teal', srgb('#69c8b0'), 0.35, coat=0.3)
+grn = mat('grn', srgb('#2a9a78'), 0.45)
+ink = mat('ink', srgb('#3a3a3c'), 0.5)
+# Controller half at the front and the thicker screen half behind it, joined by the neck.
+prism('base', rrect(-7.0, 7.0, -8.6, -0.8, 2.6, 2.6, 0.6, 0.6), 0.0, 2.2, gry, bevel=0.5, segs=4)
+prism('neck', rrect(-4.5, 4.5, -1.4, 0.6, 0.3), 0.3, 2.0, gry2, bevel=0.2, segs=2)
+prism('head', rrect(-7.0, 7.0, 0.2, 9.4, 0.9), 0.0, 2.8, gry, bevel=0.5, segs=4)
+prism('bezel', rrect(-5.9, 5.9, 0.9, 8.8, 0.4), 2.75, 2.85, bez, bevel=0.03, segs=2)
+prism('lcd', rrect(-3.7, 3.7, 1.6, 7.9, 0.1), 2.85, 2.86, lcd)
+topdecal('HIGH QUALITY STEREO SOUND', 0, 8.35, 2.86, 0.28, mat('tl', srgb('#5ab8a0'), 0.5), kind='regular', width=6.0)
+topdecal('WATARA', -4.5, 1.6, 2.86, 0.35, grn, kind='slab', width=2.0)
+# D-pad (a cross in a diamond), select/start and A/B.
+c = (-4.0, -4.6)
+prism('dbase', [(c[0] - 1.7, c[1]), (c[0], c[1] + 1.7), (c[0] + 1.7, c[1]), (c[0], c[1] - 1.7)], 2.15, 2.3, gry2, bevel=0.2, segs=2)
+box('dh', (2.6, 0.85, 0.4), (c[0], c[1], 2.45), btn, bevel=0.12, segs=3)
+box('dv', (0.85, 2.6, 0.4), (c[0], c[1], 2.45), btn, bevel=0.12, segs=3)
+for i, x in enumerate((0.4, 2.2)): box(f'ss{i}', (1.2, 0.4, 0.2), (x, -2.4, 2.25), btn, bevel=0.1, segs=2)
+topdecal('SELECT', 0.4, -3.0, 2.205, 0.22, ink, kind='regular'); topdecal('START', 2.2, -3.0, 2.205, 0.22, ink, kind='regular')
+for n, x in (('B', 1.6), ('A', 4.0)):
+    cyl('b' + n, 0.75, 0.35, (x, -4.6, 2.3), teal, bevel=0.15, verts=48)
+    topdecal(n, x - 0.8, -5.5, 2.205, 0.25, ink, kind='bold')
+topdecal('SUPERVISION', -2.6, -7.0, 2.205, 0.55, ink, kind='regular', width=5.0)
+box('slot', (5.5, 0.4, 0.8), (0, 9.42, 1.4), mat('hole', srgb('#090909'), 0.9), bevel=0.05)
+finish(target=(0, 0, 1.4), default_out='supervision.png')

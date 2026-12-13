@@ -491,7 +491,7 @@ internal fun M3PhysicalBoxViewerSection(
             // Real-time 3D Projected Box / Cartridge / Optical Disc / Console Hardware
             if (subject == PhysicalViewerSubject.CONSOLE) {
                 Console3dStageCanvas(
-                    console = consoleId,
+                    console = game.systemId,
                     edition = activeEdition,
                     yawDeg = effectiveYaw,
                     pitchDeg = effectivePitch,
@@ -1056,7 +1056,7 @@ internal fun M3PhysicalBoxInspectorDialog(
                     )
                 } else if (subject == PhysicalViewerSubject.CONSOLE) {
                     Console3dStageCanvas(
-                        console = consoleId,
+                        console = game.systemId,
                         edition = activeEdition,
                         yawDeg = yawAnim.value,
                         pitchDeg = pitchDeg,
