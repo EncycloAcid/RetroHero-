@@ -2097,7 +2097,7 @@ internal data class PhotoLidSpec(
 )
 
 internal fun photoLidFor(systemId: String): PhotoLidSpec? = when (systemId) {
-    "saturn" -> PhotoLidSpec(R.drawable.console_saturn, 476f, 186f, 70f, 560f, 256f, false, 74f, Offset(214f, 284f))
+    "saturn" -> PhotoLidSpec(R.drawable.console_saturn, 521f, 172f, 86f, 562f, 324f, false, 84f, Offset(165f, 298f))
     "segacd" -> PhotoLidSpec(R.drawable.console_segacd, 408f, 381f, 96f, 664f, 284f, false, 78f, Offset(388f, 298f))
     "dc", "dreamcast" -> PhotoLidSpec(R.drawable.console_dc, 578f, 133f, 96f, 575f, 368f, true, 0f, Offset(238f, 338f))
     else -> null

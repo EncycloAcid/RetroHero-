@@ -338,6 +338,17 @@ f82d99e4739e42f4abfc37cb97918cfc (Sketchfab, CC BY 4.0).
   the `PhotoLidSpec` oval (133,96)-(575,368). The power lamp is the triangle at the front of the
   lid, (238,338).
 
+## Sega Saturn (3D render)
+
+`console_saturn.webp` (720x521) comes from "Sega Saturn" by evansharp, uid
+12050d94b9264056968994a207e127fc (Sketchfab, CC BY 4.0). It is the later model, with round
+buttons.
+
+- **Settings:** `UNIT=1 CAM=22,40,106`, the defaults otherwise.
+- **Lid:** the `PhotoLidSpec` rounded rectangle is (172,86)-(562,324) with corner 84, around the
+  CD door.
+- **Lamp:** the power lamp is just inside the power button, at (165,298).
+
 ## GameCube (DOL-001)
 
 - **Model:** "Gamecube With Controller" by ZodaSG on Sketchfab
