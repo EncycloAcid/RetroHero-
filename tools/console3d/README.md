@@ -402,6 +402,26 @@ screen texture for dark glass.
 - **Settings:** `UNIT=100 LENS=50 CAM=14,52,136` with a zero mask.
 - **Layout:** slot (0.70, 0.28) on the back edge right of centre, lamp (0.31, 0.335) by ON.
 
+## Built from scratch: PC Engine, Neo Geo AES, Atari 7800, ColecoVision
+
+No downloadable 3D model of these consoles exists. Sketchfab, CGTrader, TurboSquid, Free3D and
+yeggi were all searched. So each one is built in Blender from measurements and reference photos,
+by a script in `proc/`. All of them use the helpers in `proc/pk.py`: extruded outlines and side
+profiles, lofts, boolean cuts, grilles, tubes, a gradient material, and text on top, front and
+sloped faces.
+
+Run one as `FONTS_DIR=fonts S=64 RX=.. RY=.. FIT=<zero mask> CAM=az,el,dist OUT=x.png python proc/<id>.py`.
+
+| Console | Size (cm) | Camera | Crop | Slot | Lamp |
+|---|---|---|---|---|---|
+| `pce` (white PC Engine) | 14 x 14 x 3.7 | 30.8,29,114.4 | 720x453 | (0.54, 0.31) | power slider (0.086, 0.655) |
+| `neogeo` (AES) | 32.5 x 23.7 x 6 | 30,34,90 | 720x462 | (0.55, 0.29) | power knob (0.18, 0.32) |
+| `atari7800` | 32 x 23.5 x 5.8 | 26,36,95 | 720x526 | (0.53, 0.36) | power (0.088, 0.477) |
+| `coleco` | 36 x 21 x 5.6 | 31,34,150 with `WORLD=0.45` | 720x376 | (0.54, 0.53) | power (0.40, 0.475) |
+
+`recipes/circ.py` with root `0,0,0,1` projects the slot centre and the lamp. The scripts work in
+world cm.
+
 ## GameCube (DOL-001)
 
 - **Model:** "Gamecube With Controller" by ZodaSG on Sketchfab
