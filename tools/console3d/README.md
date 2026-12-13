@@ -349,6 +349,31 @@ buttons.
   CD door.
 - **Lamp:** the power lamp is just inside the power button, at (165,298).
 
+## Sega CD Model 2 (built around the Genesis model)
+
+No downloadable Sega CD model exists. Sketchfab, CGTrader, TurboSquid, Free3D and yeggi were all
+searched. So `hooks/segacd.py` builds a Model 2 drive in Blender around zerescas's Genesis
+Model 2 model, in cm with the front at -y:
+
+- **Genesis:** shifted 6.35 cm left and lifted onto a base plate. The plate runs under both
+  units, with a soft front lip and a large front-right radius.
+- **Drive:** about as wide as the Genesis. A glossy grey band runs across the lower front, under
+  a black upper shell with a soft top edge.
+- **Lid:** an inset satin lid with the grey oval grip near its front.
+- **Printing:** the SEGA/CD logo at the back, the compact disc mark, and ACCESS and OPEN on the
+  band. There's a back vent grille, the ACCESS lamp and the OPEN button.
+
+    GLTF=genesis_2/scene.gltf UNIT=0.0448 HIDE="Cap 1,Cap 2" PYHOOK=hooks/segacd.py FONTS_DIR=fonts \
+    LENS=30 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORLD=0.5 TARGET=0,0,2 CAM=10,34,90 \
+    S=64 RX=1440 RY=816 FIT=<zero mask 408x720> OUT=scd.png python sfmodel.py
+
+The camera is nearly frontal, so the lid comes out close to an axis-aligned rectangle for
+`PhotoLidSpec`. The crop is 720x315.
+
+- **Lid:** `recipes/circ.py` with root `0,0,0,1` (the hook's geometry is in world cm) projects
+  the lid corners. That gives the rounded rectangle (422,36)-(692,196), corner 26.
+- **Lamp:** the ACCESS lamp is at (422,251).
+
 ## GameCube (DOL-001)
 
 - **Model:** "Gamecube With Controller" by ZodaSG on Sketchfab
