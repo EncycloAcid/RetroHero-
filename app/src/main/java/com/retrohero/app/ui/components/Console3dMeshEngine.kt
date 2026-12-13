@@ -83,14 +83,22 @@ internal data class JointSpec(
 internal enum class DecalStyle {
     TEXT_ONLY,
     GAMECUBE_JEWEL,
+    GC_FACEPLATE_MARKS,
     PS1_BADGE,
+    PS2_TOP_LOGO,
     DREAMCAST_SWIRL,
+    SATURN_LID_LOGO,
+    GENESIS_BADGE,
     SWITCH_LOGO,
     N64_BADGE,
     SNES_RAINBOW,
+    US_SNES_LOGO,
     NES_DOOR_LOGO,
     GB_BEZEL_STRIPES,
+    DMG_LOGO,
+    GBC_BEZEL_LOGO,
     DS_3DS_BAR,
+    PSP_FRONT_BAR,
     SCREEN_BOOT,
     PORT_LABEL,
     SERIAL_PLATE,
@@ -825,6 +833,194 @@ internal class ConsoleMeshBuilder {
         return pts
     }
 
+    /** Builds a smooth 2D CCW ellipse polygon `(rx, ry)` for oval bowls, domes, and speaker dishes. */
+    fun ellipse2D(rx: Float, ry: Float, segs: Int = 28): List<Pair<Float, Float>> {
+        val pts = ArrayList<Pair<Float, Float>>(segs)
+        for (i in 0 until segs) {
+            val a = (2.0 * PI * i / segs).toFloat()
+            pts.add((cos(a) * rx) to (sin(a) * ry))
+        }
+        return pts
+    }
+
+    /**
+     * Multi-ring smooth lofted 3D organic hull (like Blender's Bridge Edge Loops + Smooth Shading!).
+     * Each entry in [rings] is `(polygon2D, wCoord)` ordered strictly ascending along [axis],
+     * all with the same vertex count `n`. Vertex normals along the loft skin are area-averaged
+     * across neighboring quads so curved consoles (N64 carapace, GBA pillowed shell, PSP candybar,
+     * GBC contoured body) shade as one continuous sculpted surface without slab seams!
+     */
+    fun addLoftedHull(
+        rings: List<Pair<List<Pair<Float, Float>>, Float>>,
+        cx: Float, cy: Float, cz: Float,
+        axis: Axis3d,
+        mat: Int,
+        part: Int = PART_BODY,
+        occlusion: Float = 1f,
+    ) {
+        val m = rings.size
+        if (m < 2) return
+        val n = rings[0].first.size
+        if (n < 3) return
+
+        fun toWorld(u: Float, v: Float, w: Float): FloatArray = when (axis) {
+            Axis3d.Z -> floatArrayOf(cx + u, cy + v, cz + w)
+            Axis3d.Y -> floatArrayOf(cx + u, cy + w, cz - v)
+            Axis3d.X -> floatArrayOf(cx + w, cy + v, cz - u)
+        }
+        fun toNormal(dnU: Float, dnV: Float, dnW: Float): FloatArray = when (axis) {
+            Axis3d.Z -> floatArrayOf(dnU, dnV, dnW)
+            Axis3d.Y -> floatArrayOf(dnU, dnW, -dnV)
+            Axis3d.X -> floatArrayOf(dnW, dnV, -dnU)
+        }
+
+        // Compute world coordinates for all m x n ring vertices
+        val px = Array(m) { FloatArray(n) }
+        val py = Array(m) { FloatArray(n) }
+        val pz = Array(m) { FloatArray(n) }
+        for (r in 0 until m) {
+            val pts = rings[r].first
+            val w = rings[r].second
+            for (i in 0 until n) {
+                val p = toWorld(pts[i].first, pts[i].second, w)
+                px[r][i] = p[0]; py[r][i] = p[1]; pz[r][i] = p[2]
+            }
+        }
+
+        // Accumulate smooth vertex-averaged normals from all side quads
+        val anx = Array(m) { FloatArray(n) }
+        val any = Array(m) { FloatArray(n) }
+        val anz = Array(m) { FloatArray(n) }
+        for (r in 0 until m - 1) {
+            for (i in 0 until n) {
+                val j = (i + 1) % n
+                val x0 = px[r][i]; val y0 = py[r][i]; val z0 = pz[r][i]
+                val x1 = px[r][j]; val y1 = py[r][j]; val z1 = pz[r][j]
+                val x2 = px[r + 1][j]; val y2 = py[r + 1][j]; val z2 = pz[r + 1][j]
+                val x3 = px[r + 1][i]; val y3 = py[r + 1][i]; val z3 = pz[r + 1][i]
+                val ux = x1 - x0; val uy = y1 - y0; val uz = z1 - z0
+                val vxq = x3 - x0; val vyq = y3 - y0; val vzq = z3 - z0
+                val fnx = uy * vzq - uz * vyq
+                val fny = uz * vxq - ux * vzq
+                val fnz = ux * vyq - uy * vxq
+                anx[r][i] += fnx; any[r][i] += fny; anz[r][i] += fnz
+                anx[r][j] += fnx; any[r][j] += fny; anz[r][j] += fnz
+                anx[r + 1][j] += fnx; any[r + 1][j] += fny; anz[r + 1][j] += fnz
+                anx[r + 1][i] += fnx; any[r + 1][i] += fny; anz[r + 1][i] += fnz
+            }
+        }
+
+        // Emit loft vertices and side skin quads
+        val vIdx = Array(m) { r ->
+            val rAo = occlusion * (0.92f + 0.08f * (r.toFloat() / (m - 1)))
+            IntArray(n) { i ->
+                vtx(px[r][i], py[r][i], pz[r][i], anx[r][i], any[r][i], anz[r][i], rAo)
+            }
+        }
+        for (r in 0 until m - 1) {
+            for (i in 0 until n) {
+                val j = (i + 1) % n
+                tri(vIdx[r][i], vIdx[r][j], vIdx[r + 1][j], mat, part)
+                tri(vIdx[r][i], vIdx[r + 1][j], vIdx[r + 1][i], mat, part)
+            }
+        }
+
+        // Front/Top cap (+w) with crisp flat cap normal
+        val topPts = rings.last().first
+        val topW = rings.last().second
+        var tcu = 0f; var tcv = 0f
+        for (p in topPts) { tcu += p.first; tcv += p.second }
+        tcu /= n; tcv /= n
+        val fn = toNormal(0f, 0f, 1f)
+        val fc = toWorld(tcu, tcv, topW)
+        val fCenter = vtx(fc[0], fc[1], fc[2], fn[0], fn[1], fn[2], occlusion)
+        val fRing = IntArray(n) { i ->
+            vtx(px[m - 1][i], py[m - 1][i], pz[m - 1][i], fn[0], fn[1], fn[2], occlusion)
+        }
+        for (i in 0 until n) tri(fCenter, fRing[i], fRing[(i + 1) % n], mat, part)
+
+        // Back/Bottom cap (-w)
+        val botPts = rings.first().first
+        val botW = rings.first().second
+        var bcu = 0f; var bcv = 0f
+        for (p in botPts) { bcu += p.first; bcv += p.second }
+        bcu /= n; bcv /= n
+        val bn = toNormal(0f, 0f, -1f)
+        val bc = toWorld(bcu, bcv, botW)
+        val bCenter = vtx(bc[0], bc[1], bc[2], bn[0], bn[1], bn[2], occlusion * 0.88f)
+        val bRing = IntArray(n) { i ->
+            vtx(px[0][i], py[0][i], pz[0][i], bn[0], bn[1], bn[2], occlusion * 0.88f)
+        }
+        for (i in 0 until n) tri(bCenter, bRing[(i + 1) % n], bRing[i], mat, part)
+    }
+
+    /**
+     * Smooth curved 3D tubular U-arch extending along -Z (e.g., GameCube curved rear carrying handle).
+     * Sweeps a rounded 12-segment elliptical tube along a smooth rounded-U spine with continuous normals.
+     */
+    fun addCurvedArch(
+        cx: Float, cy: Float, cz: Float,
+        spanX: Float,
+        reachZ: Float,
+        tubeRadiusX: Float,
+        tubeRadiusY: Float,
+        cornerRadius: Float = 1.6f,
+        tubeSegs: Int = 12,
+        mat: Int,
+        part: Int = PART_BODY,
+        occlusion: Float = 1f,
+    ) {
+        val hw = spanX * 0.5f
+        val cr = min(cornerRadius, min(hw * 0.65f, reachZ * 0.72f))
+        val spine = ArrayList<Pair<Float, Float>>(24)
+        // Start at left anchor (-hw, 0) -> curve around back-left corner -> back crossbar -> back-right corner -> (+hw, 0)
+        spine.add(-hw to 0.25f)
+        spine.add(-hw to -(reachZ - cr))
+        for (i in 1..6) {
+            val a = Math.toRadians(180.0 + 90.0 * (i / 6.0)).toFloat()
+            spine.add((-hw + cr + cos(a) * cr) to (-(reachZ - cr) + sin(a) * cr))
+        }
+        spine.add((hw - cr) to -reachZ)
+        for (i in 1..6) {
+            val a = Math.toRadians(270.0 + 90.0 * (i / 6.0)).toFloat()
+            spine.add((hw - cr + cos(a) * cr) to (-(reachZ - cr) + sin(a) * cr))
+        }
+        spine.add(hw to 0.25f)
+
+        val m = spine.size
+        val ringIdx = Array(m) { IntArray(tubeSegs) }
+        for (k in 0 until m) {
+            val prev = spine[max(0, k - 1)]
+            val next = spine[min(m - 1, k + 1)]
+            var tx = next.first - prev.first
+            var tz = next.second - prev.second
+            val tl = sqrt(tx * tx + tz * tz).coerceAtLeast(1e-5f)
+            tx /= tl; tz /= tl
+            // Right-handed frame (B, U, T) with U = (0, 1, 0), B = U x T = (tz, 0, -tx)
+            val bx = tz; val bz = -tx
+            val sx = cx + spine[k].first
+            val sz = cz + spine[k].second
+            for (i in 0 until tubeSegs) {
+                val a = (2.0 * PI * i / tubeSegs).toFloat()
+                val ca = cos(a); val sa = sin(a)
+                val vxP = sx + bx * (ca * tubeRadiusX)
+                val vyP = cy + sa * tubeRadiusY
+                val vzP = sz + bz * (ca * tubeRadiusX)
+                val nxP = bx * (ca / tubeRadiusX)
+                val nyP = sa / tubeRadiusY
+                val nzP = bz * (ca / tubeRadiusX)
+                ringIdx[k][i] = vtx(vxP, vyP, vzP, nxP, nyP, nzP, occlusion)
+            }
+        }
+        for (k in 0 until m - 1) {
+            for (i in 0 until tubeSegs) {
+                val j = (i + 1) % tubeSegs
+                tri(ringIdx[k][i], ringIdx[k][j], ringIdx[k + 1][j], mat, part)
+                tri(ringIdx[k][i], ringIdx[k + 1][j], ringIdx[k + 1][i], mat, part)
+            }
+        }
+    }
+
     /**
      * Rotates all vertices, normals, decals, joints, and LEDs created inside [block] about
      * `(pivotX, pivotY, pivotZ)` by Euler angles `(rotXDeg, rotYDeg, rotZDeg)` (Rz * Ry * Rx).
@@ -1010,6 +1206,7 @@ private class IntList(cap: Int) {
 
 internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
     private val pixels = IntArray(width * height)
+    private val aaPixels = IntArray(width * height)
     private val zBuf = FloatArray(width * height)
     val bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val bmpCanvas = AndroidCanvas(bitmap)
@@ -1248,10 +1445,15 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
             }
         }
 
-        // Lightweight edge anti-aliasing pass on silhouette boundaries
-        smoothSilhouetteEdges()
+        // Screen-space depth-buffer contact AO casts soft crevice & seam shadows across every console!
+        if (!isTranslucent) {
+            applyDepthContactAO()
+        }
 
-        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+        // Contrast-adaptive interior + outer silhouette anti-aliasing pass
+        smoothAliasedEdges()
+
+        bitmap.setPixels(aaPixels, 0, width, 0, 0, width, height)
 
         // Ground contact shadow painted cleanly underneath the console silhouette
         if (floorShadow && maxScreenX > minScreenX) {
@@ -1347,8 +1549,11 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         // Rim light: crisp upper back-right edge highlight
         val rLx = 0.32f; val rLy = 0.78f; val rLz = -0.538f
 
-        val specStrength = (1f - rough) * (0.45f + 0.55f * metal) + coat * 0.42f
-        val diffuseScale = 1f - metal * 0.52f
+        val smooth = 1f - rough
+        val specStrength = smooth * (0.42f + 0.58f * metal) + coat * 0.44f
+        val diffuseScale = 1f - metal * 0.58f
+        val envBaseWeight = metal * 0.62f + coat * 0.30f + smooth * smooth * 0.16f
+        val softboxSharp = 0.40f + smooth * 0.60f
 
         for (py in minY..maxY) {
             val cy = py + 0.5f
@@ -1375,11 +1580,11 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
                         nnx *= invN; nny *= invN; nnz *= invN
 
                         val occ = l0 * ao0 + l1 * ao1 + l2 * ao2
-                        // Hemisphere sky/floor studio ambient
+                        // Hemisphere sky/floor studio ambient with gentle overhead softbox wrap
                         val skyT = (nny * 0.5f + 0.5f).coerceIn(0f, 1f)
-                        val ambR = (0.16f + 0.17f * skyT) * occ
-                        val ambG = (0.17f + 0.18f * skyT) * occ
-                        val ambB = (0.20f + 0.19f * skyT) * occ
+                        val ambR = (0.15f + 0.19f * skyT) * occ
+                        val ambG = (0.16f + 0.20f * skyT) * occ
+                        val ambB = (0.19f + 0.21f * skyT) * occ
 
                         // Wrap-diffuse key + cool fill + rim
                         val ndlKey = ((nnx * kLx + nny * kLy + nnz * kLz) * 0.88f + 0.12f).coerceIn(0f, 1f) * occ
@@ -1391,31 +1596,45 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
                         val nh2 = ndh * ndh
                         val nh4 = nh2 * nh2
                         val nh8 = nh4 * nh4
-                        val spec = if (rough < 0.25f) nh8 * nh8 * specStrength else nh8 * specStrength * 0.85f
+                        val spec = if (rough < 0.25f) nh8 * nh8 * specStrength else nh8 * specStrength * 0.82f
 
                         // Grazing Fresnel rim sheen (makes dark matte & glossy hardware look truly 3D!)
                         val ndv = nnz.coerceIn(0f, 1f)
                         val om = 1f - ndv
                         val fresnel = om * om * om
-                        val rimGlow = (fresnel * (0.24f + coat * 0.35f + metal * 0.30f) + ndlRim * fresnel * 0.36f)
+                        val rimGlow = (fresnel * (0.20f + coat * 0.34f + metal * 0.30f) + ndlRim * fresnel * 0.34f)
 
-                        val diffR = (ambR + ndlKey * 0.86f + ndlFill * 0.28f) * diffuseScale
-                        val diffG = (ambG + ndlKey * 0.84f + ndlFill * 0.31f) * diffuseScale
-                        val diffB = (ambB + ndlKey * 0.80f + ndlFill * 0.37f) * diffuseScale
+                        // Analytical Blender Studio Softbox HDRI Environment Reflection (R = 2*(N·V)*N - V)
+                        val refX = 2f * nnz * nnx
+                        val refY = 2f * nnz * nny
+                        // Studio dome vertical gradient: dark slate floor -> clean horizon -> bright studio ceiling
+                        val envGrad = if (refY >= 0f) 0.24f + 0.38f * refY else (0.24f + refY * 0.20f).coerceAtLeast(0.05f)
+                        // Primary warm-white overhead softbox panel (top-left)
+                        val sbMain = ((refY - 0.30f) * 2.2f).coerceIn(0f, 1f) * (1f - (abs(refX + 0.28f) * 1.45f).coerceIn(0f, 1f))
+                        // Secondary cool vertical studio strip softbox (right flank highlight!)
+                        val sbStrip = ((refX - 0.46f) * 2.6f).coerceIn(0f, 1f) * (1f - (abs(refY - 0.22f) * 1.4f).coerceIn(0f, 1f))
+                        val envEnergy = (envGrad + (sbMain * 0.92f + sbStrip * 0.68f) * softboxSharp) * envBaseWeight * (0.32f + 0.68f * fresnel) * occ
 
-                        // Metallic tint on specular
-                        val spR = spec * (1f - metal + metal * br) + rimGlow * (0.88f + 0.12f * br)
-                        val spG = spec * (1f - metal + metal * bg) + rimGlow * (0.91f + 0.09f * bg)
-                        val spB = spec * (1f - metal + metal * bb) + rimGlow * (0.98f + 0.02f * bb)
+                        val diffR = (ambR + ndlKey * 0.86f + ndlFill * 0.26f) * diffuseScale
+                        val diffG = (ambG + ndlKey * 0.84f + ndlFill * 0.30f) * diffuseScale
+                        val diffB = (ambB + ndlKey * 0.80f + ndlFill * 0.36f) * diffuseScale
+
+                        // Metallic tint on specular & HDRI environment reflection
+                        val tintR = 1f - metal + metal * br
+                        val tintG = 1f - metal + metal * bg
+                        val tintB = 1f - metal + metal * bb
+                        val spR = (spec + envEnergy * 1.00f) * tintR + rimGlow * (0.88f + 0.12f * br)
+                        val spG = (spec + envEnergy * 1.01f) * tintG + rimGlow * (0.91f + 0.09f * bg)
+                        val spB = (spec + envEnergy * 1.06f) * tintB + rimGlow * (0.98f + 0.02f * bb)
 
                         var cr = br * diffR + spR + br * emit * 1.4f
                         var cg = bg * diffG + spG + bg * emit * 1.4f
                         var cb = bb * diffB + spB + bb * emit * 1.4f
 
                         // Gentle filmic tone-map shoulder so specular highlights stay lush without harsh clipping
-                        cr = cr / (1f + cr * 0.16f)
-                        cg = cg / (1f + cg * 0.16f)
-                        cb = cb / (1f + cb * 0.16f)
+                        cr = cr / (1f + cr * 0.18f)
+                        cg = cg / (1f + cg * 0.18f)
+                        cb = cb / (1f + cb * 0.18f)
 
                         val ri = (cr * 255f).toInt().coerceIn(0, 255)
                         val gi = (cg * 255f).toInt().coerceIn(0, 255)
@@ -1452,25 +1671,111 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         }
     }
 
-    /** Subtle 1-pixel alpha feathering on the outer silhouette boundary so edges look studio anti-aliased. */
-    private fun smoothSilhouetteEdges() {
+    /**
+     * Fast 8-tap Depth-Buffer Screen-Space Contact Ambient Occlusion (SSAO-lite).
+     * Automatically shades crevices, lid seams, button wells, faceplate borders, louvers, and overhangs
+     * by checking whether nearby pixels sit closer to the camera within a short physical depth radius.
+     */
+    private fun applyDepthContactAO() {
         val w = width; val h = height
+        val rNear = 2; val rFar = 5
+        val wNear = rNear * w; val wFar = rFar * w
+        for (y in rFar until h - rFar) {
+            val row = y * w
+            for (x in rFar until w - rFar) {
+                val idx = row + x
+                val c = pixels[idx]
+                if ((c ushr 24) != 0xFF) continue
+                val z = zBuf[idx]
+                var occ = 0f
+
+                // 4 near cardinal depth taps (±2px) for tight button/seam crevices
+                var dz = zBuf[idx - rNear] - z
+                if (dz > 0.008f && dz < 0.14f) occ += dz * 5.2f
+                dz = zBuf[idx + rNear] - z
+                if (dz > 0.008f && dz < 0.14f) occ += dz * 5.2f
+                dz = zBuf[idx - wNear] - z
+                if (dz > 0.008f && dz < 0.14f) occ += dz * 5.2f
+                dz = zBuf[idx + wNear] - z
+                if (dz > 0.008f && dz < 0.14f) occ += dz * 5.2f
+
+                // 4 wider diagonal depth taps (±5px) for broader studio overhang contact shadows
+                dz = zBuf[idx - wFar - rFar] - z
+                if (dz > 0.014f && dz < 0.22f) occ += dz * 2.4f
+                dz = zBuf[idx - wFar + rFar] - z
+                if (dz > 0.014f && dz < 0.22f) occ += dz * 2.4f
+                dz = zBuf[idx + wFar - rFar] - z
+                if (dz > 0.014f && dz < 0.22f) occ += dz * 2.4f
+                dz = zBuf[idx + wFar + rFar] - z
+                if (dz > 0.014f && dz < 0.22f) occ += dz * 2.4f
+
+                if (occ > 0.01f) {
+                    val shade = 1f - (occ * 0.28f).coerceAtMost(0.36f)
+                    val r = (((c ushr 16) and 0xFF) * shade).toInt()
+                    val g = (((c ushr 8) and 0xFF) * shade).toInt()
+                    val b = ((c and 0xFF) * shade).toInt()
+                    pixels[idx] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                }
+            }
+        }
+    }
+
+    /**
+     * Full-frame contrast-adaptive interior + silhouette edge anti-aliasing (FXAA-lite).
+     * Eliminates 1px stair-stepping on both outer silhouettes AND interior high-contrast bevels,
+     * circular port rims, faceplates, and stripes without blurring flat textures!
+     */
+    private fun smoothAliasedEdges() {
+        val w = width; val h = height
+        System.arraycopy(pixels, 0, aaPixels, 0, pixels.size)
         for (y in 1 until h - 1) {
             val row = y * w
             for (x in 1 until w - 1) {
                 val idx = row + x
-                if (pixels[idx] != 0) continue
+                val c = pixels[idx]
                 val l = pixels[idx - 1]; val r = pixels[idx + 1]
                 val u = pixels[idx - w]; val d = pixels[idx + w]
-                var count = 0; var sr = 0; var sg = 0; var sb = 0
-                if ((l ushr 24) == 0xFF) { count++; sr += (l ushr 16) and 0xFF; sg += (l ushr 8) and 0xFF; sb += l and 0xFF }
-                if ((r ushr 24) == 0xFF) { count++; sr += (r ushr 16) and 0xFF; sg += (r ushr 8) and 0xFF; sb += r and 0xFF }
-                if ((u ushr 24) == 0xFF) { count++; sr += (u ushr 16) and 0xFF; sg += (u ushr 8) and 0xFF; sb += u and 0xFF }
-                if ((d ushr 24) == 0xFF) { count++; sr += (d ushr 16) and 0xFF; sg += (d ushr 8) and 0xFF; sb += d and 0xFF }
-                if (count >= 2) {
-                    val aa = if (count == 2) 115 else 185
-                    pixels[idx] = (aa shl 24) or ((sr / count) shl 16) or ((sg / count) shl 8) or (sb / count)
+
+                if (c == 0) {
+                    // Outer silhouette 1px coverage feathering
+                    var count = 0; var sr = 0; var sg = 0; var sb = 0
+                    if ((l ushr 24) == 0xFF) { count++; sr += (l ushr 16) and 0xFF; sg += (l ushr 8) and 0xFF; sb += l and 0xFF }
+                    if ((r ushr 24) == 0xFF) { count++; sr += (r ushr 16) and 0xFF; sg += (r ushr 8) and 0xFF; sb += r and 0xFF }
+                    if ((u ushr 24) == 0xFF) { count++; sr += (u ushr 16) and 0xFF; sg += (u ushr 8) and 0xFF; sb += u and 0xFF }
+                    if ((d ushr 24) == 0xFF) { count++; sr += (d ushr 16) and 0xFF; sg += (d ushr 8) and 0xFF; sb += d and 0xFF }
+                    if (count >= 2) {
+                        val aa = if (count == 2) 118 else 192
+                        aaPixels[idx] = (aa shl 24) or ((sr / count) shl 16) or ((sg / count) shl 8) or (sb / count)
+                    }
+                    continue
                 }
+
+                // Interior FXAA-lite: only smooth pixels sitting directly on high-contrast interior edges
+                if ((c ushr 24) != 0xFF || (l ushr 24) != 0xFF || (r ushr 24) != 0xFF || (u ushr 24) != 0xFF || (d ushr 24) != 0xFF) {
+                    continue
+                }
+                val lc = ((c ushr 16) and 0xFF) * 3 + ((c ushr 8) and 0xFF) * 6 + (c and 0xFF)
+                val ll = ((l ushr 16) and 0xFF) * 3 + ((l ushr 8) and 0xFF) * 6 + (l and 0xFF)
+                val lr = ((r ushr 16) and 0xFF) * 3 + ((r ushr 8) and 0xFF) * 6 + (r and 0xFF)
+                val lu = ((u ushr 16) and 0xFF) * 3 + ((u ushr 8) and 0xFF) * 6 + (u and 0xFF)
+                val ld = ((d ushr 16) and 0xFF) * 3 + ((d ushr 8) and 0xFF) * 6 + (d and 0xFF)
+                val lMax = max(lc, max(max(ll, lr), max(lu, ld)))
+                val lMin = min(lc, min(min(ll, lr), min(lu, ld)))
+                if (lMax - lMin < 260) continue // Smooth flat surface -> keep razor sharp!
+
+                // Blend 28% with the two neighbors along the gentler gradient (edge-preserving AA!)
+                val dh = abs(ll - lr)
+                val dv = abs(lu - ld)
+                val n1: Int; val n2: Int
+                if (dv >= dh) { n1 = u; n2 = d } else { n1 = l; n2 = r }
+                val cr = (c ushr 16) and 0xFF; val cg = (c ushr 8) and 0xFF; val cb = c and 0xFF
+                val avgR = (((n1 ushr 16) and 0xFF) + ((n2 ushr 16) and 0xFF)) ushr 1
+                val avgG = (((n1 ushr 8) and 0xFF) + ((n2 ushr 8) and 0xFF)) ushr 1
+                val avgB = ((n1 and 0xFF) + (n2 and 0xFF)) ushr 1
+                val outR = (cr * 3 + avgR) ushr 2
+                val outG = (cg * 3 + avgG) ushr 2
+                val outB = (cb * 3 + avgB) ushr 2
+                aaPixels[idx] = (0xFF shl 24) or (outR shl 16) or (outG shl 8) or outB
             }
         }
     }
@@ -1575,8 +1880,17 @@ private object DecalCache {
     fun get(d: Decal3d, poweredOn: Boolean): Bitmap {
         val key = "${d.style}_${d.text}_${d.subText}_${d.textArgb}_${d.bgArgb}_${d.accentArgb}_$poweredOn"
         cache[key]?.let { return it }
-        val w = if (d.style == DecalStyle.GAMECUBE_JEWEL || d.style == DecalStyle.PS1_BADGE || d.style == DecalStyle.DREAMCAST_SWIRL) 220 else 320
-        val h = if (d.style == DecalStyle.GAMECUBE_JEWEL || d.style == DecalStyle.PS1_BADGE || d.style == DecalStyle.DREAMCAST_SWIRL) 220 else 120
+        val isSquare = d.style == DecalStyle.GAMECUBE_JEWEL ||
+            d.style == DecalStyle.PS1_BADGE ||
+            d.style == DecalStyle.DREAMCAST_SWIRL ||
+            d.style == DecalStyle.SATURN_LID_LOGO
+        val w = if (isSquare) 240 else 360
+        val h = when {
+            isSquare -> 240
+            d.style == DecalStyle.PS2_TOP_LOGO -> 180
+            d.style == DecalStyle.GC_FACEPLATE_MARKS -> 160
+            else -> 120
+        }
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = AndroidCanvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1601,20 +1915,48 @@ private object DecalCache {
                 }
             }
             DecalStyle.GAMECUBE_JEWEL -> {
-                p.color = 0xFF14151B.toInt()
+                p.color = 0xFF101218.toInt()
                 c.drawCircle(w * 0.5f, h * 0.5f, w * 0.47f, p)
+                // Glossy circular dome specular highlight
+                p.shader = android.graphics.LinearGradient(
+                    w * 0.15f, h * 0.10f, w * 0.85f, h * 0.85f,
+                    intArrayOf(0x36FFFFFF, 0x06FFFFFF, 0x00000000),
+                    floatArrayOf(0f, 0.45f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                c.drawCircle(w * 0.5f, h * 0.5f, w * 0.45f, p)
+                p.shader = null
                 p.style = Paint.Style.STROKE
                 p.strokeWidth = 4f
                 p.color = 0x55FFFFFF
                 c.drawCircle(w * 0.5f, h * 0.5f, w * 0.44f, p)
                 p.style = Paint.Style.FILL
-                tp.color = 0xFFE8EAF2.toInt()
-                tp.textSize = 18f
+                tp.color = 0xFFECEEF6.toInt()
+                tp.textSize = 19f
                 tp.letterSpacing = 0.14f
                 c.drawText("NINTENDO", w * 0.5f, h * 0.45f, tp)
-                tp.textSize = 25f
+                tp.textSize = 27f
                 tp.letterSpacing = 0.06f
-                c.drawText("GAMECUBE", w * 0.5f, h * 0.62f, tp)
+                c.drawText("GAMECUBE", w * 0.5f, h * 0.63f, tp)
+            }
+            DecalStyle.GC_FACEPLATE_MARKS -> {
+                // Authentic DOL-001 controller port dots (• / •• / ••• / ••••) above ports & SLOT A / SLOT B below flaps!
+                p.color = 0xFF565963.toInt()
+                val portCenters = floatArrayOf(w * 0.155f, w * 0.385f, w * 0.615f, w * 0.845f)
+                for (portIdx in 0..3) {
+                    val count = portIdx + 1
+                    val cx = portCenters[portIdx]
+                    val spacing = 10f
+                    val startX = cx - (count - 1) * spacing * 0.5f
+                    for (dot in 0 until count) {
+                        c.drawCircle(startX + dot * spacing, h * 0.12f, 3.6f, p)
+                    }
+                }
+                tp.color = 0xFF565963.toInt()
+                tp.textSize = 15f
+                tp.letterSpacing = 0.08f
+                c.drawText("SLOT A", w * 0.27f, h * 0.94f, tp)
+                c.drawText("SLOT B", w * 0.73f, h * 0.94f, tp)
             }
             DecalStyle.PS1_BADGE -> {
                 // Iconic 4-color retro PlayStation P/S emblem + PlayStation wordmark below!
@@ -1626,25 +1968,104 @@ private object DecalCache {
                 c.drawRoundRect(RectF(w * 0.18f, h * 0.45f, w * 0.48f, h * 0.62f), 10f, 10f, p)
                 p.color = 0xFF2864CC.toInt()
                 c.drawRoundRect(RectF(w * 0.52f, h * 0.48f, w * 0.82f, h * 0.63f), 10f, 10f, p)
-                tp.color = 0xFF262830.toInt()
-                tp.textSize = 27f
-                tp.letterSpacing = 0.02f
-                c.drawText("PlayStation", w * 0.5f, h * 0.86f, tp)
+                if (d.text != "ICON_ONLY") {
+                    tp.color = 0xFF262830.toInt()
+                    tp.textSize = 29f
+                    tp.letterSpacing = 0.02f
+                    c.drawText("PlayStation", w * 0.5f, h * 0.86f, tp)
+                }
+            }
+            DecalStyle.PS2_TOP_LOGO -> {
+                // Authentic Sony SCPH-30001 geometric angular cyan-blue PS2 line-art logo + PlayStation 2 subtext!
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 9.5f
+                p.strokeCap = Paint.Cap.SQUARE
+                p.strokeJoin = Paint.Join.MITER
+                p.shader = android.graphics.LinearGradient(
+                    w * 0.12f, h * 0.18f, w * 0.88f, h * 0.68f,
+                    intArrayOf(0xFF1E5EE8.toInt(), 0xFF399BFF.toInt(), 0xFF2678F0.toInt()),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                // Geometric 'P'
+                val pPath = android.graphics.Path().apply {
+                    moveTo(w * 0.14f, h * 0.64f)
+                    lineTo(w * 0.14f, h * 0.22f)
+                    lineTo(w * 0.34f, h * 0.22f)
+                    lineTo(w * 0.34f, h * 0.44f)
+                    lineTo(w * 0.18f, h * 0.44f)
+                }
+                c.drawPath(pPath, p)
+                // Geometric 'S'
+                val sPath = android.graphics.Path().apply {
+                    moveTo(w * 0.60f, h * 0.22f)
+                    lineTo(w * 0.40f, h * 0.22f)
+                    lineTo(w * 0.40f, h * 0.43f)
+                    lineTo(w * 0.59f, h * 0.43f)
+                    lineTo(w * 0.59f, h * 0.64f)
+                    lineTo(w * 0.39f, h * 0.64f)
+                }
+                c.drawPath(sPath, p)
+                // Geometric '2'
+                val n2Path = android.graphics.Path().apply {
+                    moveTo(w * 0.66f, h * 0.22f)
+                    lineTo(w * 0.86f, h * 0.22f)
+                    lineTo(w * 0.86f, h * 0.43f)
+                    lineTo(w * 0.66f, h * 0.43f)
+                    lineTo(w * 0.66f, h * 0.64f)
+                    lineTo(w * 0.86f, h * 0.64f)
+                }
+                c.drawPath(n2Path, p)
+                p.shader = null
+                p.style = Paint.Style.FILL
+                tp.color = 0xFF568CE8.toInt()
+                tp.textSize = 20f
+                tp.letterSpacing = 0.08f
+                c.drawText("PlayStation 2", w * 0.5f, h * 0.88f, tp)
             }
             DecalStyle.DREAMCAST_SWIRL -> {
                 p.style = Paint.Style.STROKE
                 p.strokeCap = Paint.Cap.ROUND
                 p.color = d.accentArgb
-                p.strokeWidth = 12f
-                c.drawArc(RectF(42f, 20f, w - 42f, h - 72f), 18f, 290f, false, p)
-                p.strokeWidth = 9f
-                c.drawArc(RectF(66f, 44f, w - 66f, h - 96f), 40f, 260f, false, p)
-                p.strokeWidth = 7f
-                c.drawArc(RectF(88f, 66f, w - 88f, h - 118f), 60f, 210f, false, p)
+                p.strokeWidth = 13f
+                c.drawArc(RectF(46f, 22f, w - 46f, h - 78f), 18f, 290f, false, p)
+                p.strokeWidth = 9.5f
+                c.drawArc(RectF(72f, 48f, w - 72f, h - 104f), 40f, 260f, false, p)
+                p.strokeWidth = 7.5f
+                c.drawArc(RectF(96f, 72f, w - 96f, h - 128f), 60f, 210f, false, p)
                 p.style = Paint.Style.FILL
                 tp.color = 0xFF3E4048.toInt()
-                tp.textSize = 26f
+                tp.textSize = 28f
                 c.drawText("Dreamcast", w * 0.5f, h * 0.88f, tp)
+            }
+            DecalStyle.SATURN_LID_LOGO -> {
+                // Iconic Sega Saturn ringed planet + SEGA SATURN wordmark matching console_saturn.webp
+                p.color = 0xFFDCE2EC.toInt()
+                c.drawCircle(w * 0.5f, h * 0.36f, w * 0.14f, p)
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 7f
+                p.color = 0xFFB8C2D4.toInt()
+                c.save()
+                c.rotate(-18f, w * 0.5f, h * 0.36f)
+                c.drawOval(RectF(w * 0.20f, h * 0.28f, w * 0.80f, h * 0.44f), p)
+                c.restore()
+                p.style = Paint.Style.FILL
+                tp.color = 0xFFDCE2EE.toInt()
+                tp.textSize = 24f
+                tp.letterSpacing = 0.08f
+                c.drawText("SEGA SATURN", w * 0.5f, h * 0.74f, tp)
+            }
+            DecalStyle.GENESIS_BADGE -> {
+                // Iconic Sega Genesis Model 2 white oval GENESIS emblem matching console_genesis.webp
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 4f
+                p.color = 0xFFDCE0EA.toInt()
+                c.drawOval(RectF(w * 0.08f, h * 0.14f, w * 0.92f, h * 0.86f), p)
+                p.style = Paint.Style.FILL
+                tp.color = 0xFFECEFF6.toInt()
+                tp.textSize = 40f
+                tp.letterSpacing = 0.08f
+                c.drawText("GENESIS", w * 0.5f, h * 0.64f, tp)
             }
             DecalStyle.N64_BADGE -> {
                 // Glossy black trapezoidal NINTENDO 64 front nose badge + 4-color 3D N cube!
@@ -1658,7 +2079,7 @@ private object DecalCache {
                 }
                 c.drawPath(trap, p)
                 tp.color = 0xFFF2F4FA.toInt()
-                tp.textSize = 26f
+                tp.textSize = 28f
                 tp.letterSpacing = 0.08f
                 c.drawText("NINTENDO 64", w * 0.5f, h * 0.36f, tp)
                 // 4-color 3D N cube emblem
@@ -1696,11 +2117,22 @@ private object DecalCache {
                 c.drawText("ENTERTAINMENT SYSTEM", w * 0.32f, h * 0.76f, tp)
                 tp.textAlign = Paint.Align.CENTER
             }
+            DecalStyle.US_SNES_LOGO -> {
+                // Authentic US SNS-001 embossed SUPER NINTENDO typography matching console_snes.webp!
+                tp.color = 0xFF625A78.toInt()
+                tp.textSize = 31f
+                tp.letterSpacing = 0.05f
+                c.drawText("SUPER NINTENDO", w * 0.5f, h * 0.48f, tp)
+                tp.color = 0xFF726B86.toInt()
+                tp.textSize = 14f
+                tp.letterSpacing = 0.10f
+                c.drawText("ENTERTAINMENT SYSTEM", w * 0.5f, h * 0.78f, tp)
+            }
             DecalStyle.NES_DOOR_LOGO -> {
                 // Authentic left-aligned red NES-001 cartridge door typography
                 tp.textAlign = Paint.Align.LEFT
                 tp.color = 0xFFC82230.toInt()
-                tp.textSize = 42f
+                tp.textSize = 44f
                 c.drawText("Nintendo", w * 0.06f, h * 0.52f, tp)
                 tp.textSize = 18f
                 tp.letterSpacing = 0.07f
@@ -1716,9 +2148,45 @@ private object DecalCache {
                 c.drawRect(w * 0.03f, h * 0.54f, w * 0.28f, h * 0.68f, p)
                 c.drawRect(w * 0.82f, h * 0.54f, w * 0.97f, h * 0.68f, p)
                 tp.color = 0xFFE6E6EC.toInt()
-                tp.textSize = 14f
+                tp.textSize = 15f
                 tp.letterSpacing = 0.05f
                 c.drawText("DOT MATRIX WITH STEREO SOUND", w * 0.55f, h * 0.62f, tp)
+            }
+            DecalStyle.DMG_LOGO -> {
+                // Authentic DMG-01 navy "Nintendo GAME BOY TM" printed below the grey bezel
+                tp.textAlign = Paint.Align.LEFT
+                tp.color = 0xFF292E78.toInt()
+                tp.textSize = 26f
+                c.drawText("Nintendo", w * 0.04f, h * 0.68f, tp)
+                tp.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+                tp.textSize = 36f
+                tp.letterSpacing = 0.04f
+                c.drawText("GAME BOY", w * 0.40f, h * 0.70f, tp)
+                tp.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                tp.textAlign = Paint.Align.CENTER
+            }
+            DecalStyle.GBC_BEZEL_LOGO -> {
+                // Iconic Game Boy Color bezel: silver-grey GAME BOY + 5-color rainbow COLOR matching console_gbc.webp!
+                tp.textAlign = Paint.Align.LEFT
+                tp.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+                tp.color = 0xFFA4A8B4.toInt()
+                tp.textSize = 30f
+                c.drawText("GAME BOY", w * 0.06f, h * 0.68f, tp)
+                val letters = arrayOf("C", "O", "L", "O", "R")
+                val colors = intArrayOf(
+                    0xFFE53048.toInt(),
+                    0xFF8C46D8.toInt(),
+                    0xFF32B854.toInt(),
+                    0xFFF0C622.toInt(),
+                    0xFF28A4E6.toInt(),
+                )
+                tp.textSize = 33f
+                for (i in letters.indices) {
+                    tp.color = colors[i]
+                    c.drawText(letters[i], w * (0.56f + i * 0.082f), h * 0.69f, tp)
+                }
+                tp.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                tp.textAlign = Paint.Align.CENTER
             }
             DecalStyle.DS_3DS_BAR -> {
                 // Authentic Nintendo 3DS glossy SELECT · HOME · START bottom bar
@@ -1733,6 +2201,22 @@ private object DecalCache {
                 c.drawText("HOME", w * 0.50f, h * 0.62f, tp)
                 c.drawText("START", w * 0.83f, h * 0.62f, tp)
             }
+            DecalStyle.PSP_FRONT_BAR -> {
+                // Authentic PSP-1000 bottom curved strip: HOME  - VOL +  PSP  ♪  SELECT  START
+                tp.color = 0xFFB8C0CE.toInt()
+                tp.textSize = 18f
+                c.drawText("HOME", w * 0.11f, h * 0.62f, tp)
+                c.drawText("-  VOL  +", w * 0.30f, h * 0.62f, tp)
+                tp.color = 0xFFE8ECF6.toInt()
+                tp.textSize = 24f
+                tp.letterSpacing = 0.12f
+                c.drawText("PSP", w * 0.51f, h * 0.64f, tp)
+                tp.color = 0xFFB8C0CE.toInt()
+                tp.textSize = 17f
+                tp.letterSpacing = 0.04f
+                c.drawText("SELECT", w * 0.72f, h * 0.62f, tp)
+                c.drawText("START", w * 0.89f, h * 0.62f, tp)
+            }
             DecalStyle.SWITCH_LOGO -> {
                 p.color = 0x38FFFFFF
                 c.drawRoundRect(RectF(w * 0.30f, h * 0.16f, w * 0.47f, h * 0.84f), 18f, 18f, p)
@@ -1746,8 +2230,8 @@ private object DecalCache {
             DecalStyle.SCREEN_BOOT -> {
                 p.shader = android.graphics.LinearGradient(
                     0f, 0f, w.toFloat(), h.toFloat(),
-                    if (poweredOn) intArrayOf(d.bgArgb, blendArgb(d.bgArgb, d.accentArgb, 0.28f), d.bgArgb)
-                    else intArrayOf(0xFF14181C.toInt(), 0xFF1C2228.toInt(), 0xFF101317.toInt()),
+                    if (poweredOn) intArrayOf(d.bgArgb, blendArgb(d.bgArgb, d.accentArgb, 0.26f), d.bgArgb)
+                    else intArrayOf(0xFF101318.toInt(), 0xFF181E26.toInt(), 0xFF0C0F14.toInt()),
                     floatArrayOf(0f, 0.5f, 1f),
                     Shader.TileMode.CLAMP,
                 )
@@ -1759,12 +2243,23 @@ private object DecalCache {
                     tp.letterSpacing = 0.10f
                     c.drawText(d.text, w * 0.5f, h * 0.58f, tp)
                 }
-                // Diagonal glass specular sheen
-                p.color = 0x1EFFFFFF
+                // Crisp dual-band Blender studio glass softbox reflection streak!
+                p.shader = android.graphics.LinearGradient(
+                    0f, 0f, w * 0.65f, h.toFloat(),
+                    intArrayOf(0x28FFFFFF, 0x0CFFFFFF, 0x00FFFFFF),
+                    floatArrayOf(0f, 0.48f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
                 val sheen = android.graphics.Path().apply {
-                    moveTo(0f, 0f); lineTo(w * 0.44f, 0f); lineTo(w * 0.14f, h.toFloat()); lineTo(0f, h.toFloat()); close()
+                    moveTo(0f, 0f); lineTo(w * 0.46f, 0f); lineTo(w * 0.12f, h.toFloat()); lineTo(0f, h.toFloat()); close()
                 }
                 c.drawPath(sheen, p)
+                p.shader = null
+                p.color = 0x16FFFFFF
+                val strip = android.graphics.Path().apply {
+                    moveTo(w * 0.56f, 0f); lineTo(w * 0.64f, 0f); lineTo(w * 0.30f, h.toFloat()); lineTo(w * 0.22f, h.toFloat()); close()
+                }
+                c.drawPath(strip, p)
             }
             DecalStyle.PORT_LABEL -> {
                 tp.color = d.textArgb

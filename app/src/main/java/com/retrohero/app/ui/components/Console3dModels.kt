@@ -168,81 +168,101 @@ internal object Console3dModelLibrary {
     }.build(defaultElevationDeg = 22f, defaultYawDeg = -28f)
 
     // ---------------------------------------------------------------------------------------------
-    // 2. Super Nintendo / Super Famicom (SNS-001) — 1:1 from tools/console3d/snes.py
+    // 2. Super Nintendo Entertainment System (US SNS-001) — 1:1 from console_snes.webp (Laserdesign)
+    //    Twin raised front-to-back lavender/grey rails, recessed purple middle stripe, concave purple
+    //    POWER & RESET sliders, centered grey EJECT bar, twin dust flaps, 2 beige-framed front ports!
     // ---------------------------------------------------------------------------------------------
     private fun buildSnes3d(): ConsoleMesh3d = ConsoleMeshBuilder().apply {
-        val W = 20.0f; val D = 24.2f; val topY = 6.0f
+        val W = 20.0f; val D = 24.2f; val topY = 6.2f
         val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val body = mat(0xFFB4B2B8, MaterialRole.PRIMARY_SHELL, roughness = 0.44f, clearcoat = 0.15f)
-        val deck = mat(0xFFA09FA6, MaterialRole.SECONDARY_SHELL, roughness = 0.48f)
-        val frame = mat(0xFFDAD9D7, MaterialRole.PRIMARY_SHELL, roughness = 0.42f)
-        val plinth = mat(0xFF5D5E64, MaterialRole.DARK_TRIM, roughness = 0.58f)
+        val body = mat(0xFFCFCDD3, MaterialRole.PRIMARY_SHELL, roughness = 0.42f, clearcoat = 0.16f)
+        val railTop = mat(0xFFDAD8DE, MaterialRole.PRIMARY_SHELL, roughness = 0.38f, clearcoat = 0.20f)
+        val midPurple = mat(0xFF9E96B8, MaterialRole.SECONDARY_SHELL, roughness = 0.44f, clearcoat = 0.18f)
+        val switchPurple = mat(0xFF6B53A8, MaterialRole.ACCENT, roughness = 0.32f, clearcoat = 0.34f)
+        val ejectGrey = mat(0xFFAEAAB8, MaterialRole.BUTTON, roughness = 0.38f)
+        val portBeige = mat(0xFFDBD8D2, MaterialRole.SECONDARY_SHELL, roughness = 0.42f)
+        val plinth = mat(0xFF55545D, MaterialRole.DARK_TRIM, roughness = 0.58f)
         val cavity = mat(0xFF0E0F13, MaterialRole.CAVITY, roughness = 0.88f)
-        val purple = mat(0xFF5A4BA8, MaterialRole.ACCENT, roughness = 0.34f, clearcoat = 0.28f)
-        val lavender = mat(0xFF9C8FCC, MaterialRole.BUTTON, roughness = 0.34f, clearcoat = 0.25f)
+        val seam = mat(0xFF7B7888, MaterialRole.DARK_TRIM, roughness = 0.68f)
         val gold = mat(0xFFCFA848, MaterialRole.METAL, roughness = 0.28f, metallic = 0.85f)
-        val led = mat(0xFFFF2E3A, MaterialRole.LED, roughness = 0.2f, emissive = 0.9f)
+        val led = mat(0xFFFF2E3A, MaterialRole.LED, roughness = 0.18f, emissive = 0.95f)
 
         addInternalPcb(0f, 2.8f, 0f, W * 0.82f, 2.4f, D * 0.82f)
 
-        // Dark plinth base + rounded-corner lower & upper shells (exact 2.6 cm radii!)
-        addExtrudedPolygon(roundedRect2D(W - 2.6f, D - 2.6f, 1.8f, 1.8f, 1.8f, 1.8f, 5), 1.4f, 0f, 0.7f, 0f, Axis3d.Y, 0.14f, plinth)
-        addExtrudedPolygon(roundedRect2D(W, D, 2.6f, 2.6f, 2.6f, 2.6f, 6), 2.6f, 0f, 2.7f, 0f, Axis3d.Y, 0.28f, body)
-        addExtrudedPolygon(roundedRect2D(W - 0.1f, D - 0.1f, 2.6f, 2.6f, 2.6f, 2.6f, 6), 2.1f, 0f, 5.0f, 0f, Axis3d.Y, 0.65f, body)
+        // Recessed dark-grey ribbed underside plinth + beveled lower & mid chassis body
+        addBeveledBox(0f, 0.75f, 0f, W - 2.2f, 1.5f, D - 2.0f, 0.18f, plinth)
+        addBeveledBox(0f, 2.85f, 0f, W, 3.0f, D, 0.30f, body)
+        addBox(0f, 4.35f, 0f, W - 0.06f, 0.10f, D - 0.06f, seam, PART_BODY, 0.72f)
+        // Upper main deck
+        addBeveledBox(0f, 5.25f, 0f, W - 0.2f, 1.85f, D - 0.2f, 0.28f, body)
 
-        // Recessed top deck & raised cartridge hump with deep cartridge slot + gold connector pins
-        addExtrudedPolygon(roundedRect2D(16.6f, 16.8f, 1.2f, 1.2f, 1.2f, 1.2f, 4), 0.25f, 0f, topY + 0.08f, -1.8f, Axis3d.Y, 0.06f, deck)
-        addExtrudedPolygon(roundedRect2D(14.8f, 8.8f, 0.7f, 0.7f, 0.7f, 0.7f, 4), 1.0f, 0f, topY + 0.46f, -5.8f, Axis3d.Y, 0.22f, body)
-        addBox(0f, topY + 0.78f, -5.8f, 13.4f, 0.65f, 3.2f, cavity, PART_BODY, 0.60f)
-        addBox(0f, topY + 0.60f, -5.8f, 11.4f, 0.22f, 0.45f, gold)
+        // Iconic US SNS-001 twin raised front-to-back side rails framing the central lavender-purple channel!
+        addBeveledBox(-8.15f, topY + 0.30f, -0.35f, 3.35f, 0.85f, D - 1.5f, 0.24f, railTop)
+        addBeveledBox(8.15f, topY + 0.30f, -0.35f, 3.35f, 0.85f, D - 1.5f, 0.24f, railTop)
+        // Recessed central purple-lavender fascia band between the rails
+        addBeveledBox(0f, topY + 0.06f, 2.4f, 13.0f, 0.28f, 10.4f, 0.08f, midPurple)
 
-        // Framed recessed wells around POWER, EJECT, RESET switches + red Power LED!
-        for (bx in floatArrayOf(-5.3f, 5.3f)) {
-            addExtrudedPolygon(roundedRect2D(3.15f, 4.25f, 0.4f, 0.4f, 0.4f, 0.4f, 4), 0.14f, bx, topY + 0.14f, 2.6f, Axis3d.Y, 0.04f, frame)
-            addExtrudedPolygon(roundedRect2D(2.85f, 3.95f, 0.3f, 0.3f, 0.3f, 0.3f, 4), 0.12f, bx, topY + 0.17f, 2.6f, Axis3d.Y, 0f, cavity, PART_BODY, 0.7f)
-        }
-        addBeveledBox(-5.3f, topY + 0.38f, 2.6f, 2.55f, 0.56f, 3.45f, 0.12f, purple)
-        addBox(0f, topY + 0.14f, 2.6f, 6.0f, 0.16f, 4.35f, cavity, PART_BODY, 0.7f)
-        addBeveledBox(0f, topY + 0.40f, 2.6f, 5.65f, 0.62f, 4.05f, 0.18f, lavender)
-        addBeveledBox(5.3f, topY + 0.38f, 2.6f, 2.55f, 0.56f, 3.45f, 0.12f, lavender)
-        addCylinder(-7.5f, topY + 0.18f, 3.0f, 0.24f, 0.22f, Axis3d.Y, 12, 0.04f, led)
-        addLed(-7.5f, topY + 0.32f, 3.0f, 0xFFFF2C38, 0.32f)
+        // Raised rear cartridge bay housing + twin recessed grey spring dust flaps + gold pins!
+        addBeveledBox(0f, topY + 0.42f, -6.2f, 13.2f, 0.95f, 7.6f, 0.24f, railTop)
+        addBox(0f, topY + 0.78f, -6.2f, 11.4f, 0.45f, 2.85f, cavity, PART_BODY, 0.58f)
+        addBeveledBox(0f, topY + 0.86f, -6.92f, 11.1f, 0.16f, 1.18f, 0.04f, ejectGrey)
+        addBeveledBox(0f, topY + 0.86f, -5.48f, 11.1f, 0.16f, 1.18f, 0.04f, ejectGrey)
+        addBox(0f, topY + 0.64f, -6.2f, 10.2f, 0.16f, 0.34f, gold)
 
-        // Iconic 4-color diagonal rainbow emblem + SUPER NINTENDO fascia!
+        // Iconic US SNS-001 switches: concave bright-purple POWER (left) & RESET (right) sliders + centered grey EJECT!
+        // Recessed slide channels
+        addBox(-4.65f, topY + 0.20f, 1.65f, 2.25f, 0.14f, 4.4f, cavity, PART_BODY, 0.68f)
+        addBox(4.65f, topY + 0.20f, 1.65f, 2.25f, 0.14f, 4.4f, cavity, PART_BODY, 0.68f)
+        addBox(0f, topY + 0.20f, 1.65f, 4.9f, 0.14f, 4.2f, cavity, PART_BODY, 0.70f)
+        // Sculpted purple POWER slider (with twin raised front/back ridges creating concave thumb scoop!)
+        addBeveledBox(-4.65f, topY + 0.44f, 1.95f, 1.98f, 0.48f, 3.05f, 0.10f, switchPurple)
+        addBeveledBox(-4.65f, topY + 0.66f, 0.75f, 1.94f, 0.22f, 0.58f, 0.06f, switchPurple)
+        addBeveledBox(-4.65f, topY + 0.66f, 3.15f, 1.94f, 0.22f, 0.58f, 0.06f, switchPurple)
+        // Sculpted purple RESET slider
+        addBeveledBox(4.65f, topY + 0.44f, 1.95f, 1.98f, 0.48f, 3.05f, 0.10f, switchPurple)
+        addBeveledBox(4.65f, topY + 0.66f, 0.75f, 1.94f, 0.22f, 0.58f, 0.06f, switchPurple)
+        addBeveledBox(4.65f, topY + 0.66f, 3.15f, 1.94f, 0.22f, 0.58f, 0.06f, switchPurple)
+        // Centered grey EJECT push block
+        addBeveledBox(0f, topY + 0.46f, 1.65f, 4.55f, 0.54f, 3.85f, 0.14f, ejectGrey)
+        // Crisp red rectangular Power LED on front-left of central channel
+        addBox(-5.65f, topY + 0.24f, 5.25f, 0.62f, 0.18f, 0.28f, led)
+        addLed(-5.65f, topY + 0.40f, 5.25f, 0xFFFF2E3A, 0.34f)
+
+        // Authentic US SNS-001 embossed SUPER NINTENDO branding on front lavender deck!
         addDecal(
             Decal3d(
-                -7.2f, topY + 0.14f, 6.2f, 7.2f, topY + 0.14f, 6.2f,
-                7.2f, topY + 0.14f, 9.8f, -7.2f, topY + 0.14f, 9.8f,
-                0f, 1f, 0f, style = DecalStyle.SNES_RAINBOW,
+                -5.6f, topY + 0.23f, 6.2f, 5.6f, topY + 0.23f, 6.2f,
+                5.6f, topY + 0.23f, 9.6f, -5.6f, topY + 0.23f, 9.6f,
+                0f, 1f, 0f, style = DecalStyle.US_SNES_LOGO,
             ),
         )
 
-        // Front pill-shaped recessed controller band + 2 D-shaped 7-pin controller sockets
-        addExtrudedPolygon(roundedRect2D(14.8f, 3.0f, 1.4f, 1.4f, 1.4f, 1.4f, 5), 0.35f, 0f, 3.4f, fz - 0.05f, Axis3d.Z, 0.08f, deck)
-        for (px in floatArrayOf(-3.4f, 3.4f)) {
+        // Front angled recessed controller fascia + 2 light-beige framed 7-pin D-shaped controller ports!
+        addBeveledBox(0f, 3.15f, fz - 0.06f, 14.2f, 2.65f, 0.44f, 0.10f, midPurple)
+        for (px in floatArrayOf(-3.45f, 3.45f)) {
             val isLeft = px < 0f
             addExtrudedPolygon(
-                roundedRect2D(3.8f, 1.35f, if (isLeft) 0.60f else 0.18f, if (isLeft) 0.18f else 0.60f, if (isLeft) 0.18f else 0.60f, if (isLeft) 0.60f else 0.18f, 4),
-                0.28f, px, 3.45f, fz + 0.10f, Axis3d.Z, 0.06f, plinth,
+                roundedRect2D(4.25f, 1.72f, if (isLeft) 0.72f else 0.22f, if (isLeft) 0.22f else 0.72f, if (isLeft) 0.22f else 0.72f, if (isLeft) 0.72f else 0.22f, 5),
+                0.30f, px, 3.15f, fz + 0.12f, Axis3d.Z, 0.07f, portBeige,
             )
-            addBox(px, 3.45f, fz + 0.20f, 3.1f, 0.72f, 0.14f, cavity, PART_BODY, 0.65f)
+            addBox(px, 3.15f, fz + 0.24f, 3.35f, 0.82f, 0.16f, cavity, PART_BODY, 0.62f)
         }
 
         addRearIoCluster(0f, 3.1f, bz - 0.04f, 11.4f, 2.2f, includeRca = false)
     }.build(defaultElevationDeg = 24f, defaultYawDeg = -26f)
 
     // ---------------------------------------------------------------------------------------------
-    // 3. Nintendo 64 (NUS-001) — 1:1 from console_n64_hd.jpg (Organic sculpted arch + charcoal bay + N64 badge!)
+    // 3. Nintendo 64 (NUS-001) — 1:1 smooth lofted organic carapace + twin rounded front legs!
     // ---------------------------------------------------------------------------------------------
     private fun buildN643d(): ConsoleMesh3d = ConsoleMeshBuilder().apply {
         val W = 26.0f; val D = 19.0f
         val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val shell = mat(0xFF33353C, MaterialRole.PRIMARY_SHELL, roughness = 0.36f, clearcoat = 0.28f)
-        val trim = mat(0xFF282A31, MaterialRole.SECONDARY_SHELL, roughness = 0.42f)
-        val portLight = mat(0xFFB8BBC4, MaterialRole.BUTTON, roughness = 0.38f)
-        val flap = mat(0xFF565962, MaterialRole.BUTTON, roughness = 0.42f)
+        val shell = mat(0xFF33353C, MaterialRole.PRIMARY_SHELL, roughness = 0.34f, clearcoat = 0.30f)
+        val trim = mat(0xFF26282F, MaterialRole.SECONDARY_SHELL, roughness = 0.42f)
+        val portLight = mat(0xFFB8BBC4, MaterialRole.BUTTON, roughness = 0.36f)
+        val flap = mat(0xFF565962, MaterialRole.BUTTON, roughness = 0.40f)
         val cavity = mat(0xFF0A0B0E, MaterialRole.CAVITY, roughness = 0.88f)
         val gold = mat(0xFFD2AA44, MaterialRole.METAL, roughness = 0.26f, metallic = 0.85f)
         val led = mat(0xFFFF242E, MaterialRole.LED, roughness = 0.18f, emissive = 0.95f)
@@ -250,16 +270,36 @@ internal object Console3dModelLibrary {
 
         addInternalPcb(0f, 2.8f, -0.4f, W * 0.78f, 2.6f, D * 0.76f)
 
-        // Sculpted main dome chassis + smooth layered arched upper carapace + twin rounded front legs!
-        addExtrudedPolygon(roundedRect2D(W, D - 1.6f, 3.0f, 3.0f, 3.6f, 3.6f, 7), 4.4f, 0f, 2.6f, -0.6f, Axis3d.Y, 0.85f, shell)
-        addExtrudedPolygon(roundedRect2D(W - 2.4f, D - 3.8f, 3.2f, 3.2f, 3.4f, 3.4f, 7), 2.5f, 0f, 5.2f, -0.9f, Axis3d.Y, 1.05f, shell)
-        // Twin iconic rounded front corner legs with recessed dark rubber feet underneath
+        // True 6-ring smooth Blender-lofted organic carapace (zero horizontal slab seams!)
+        val loftRings = listOf(
+            roundedRect2D(W - 1.2f, D - 2.6f, 3.1f, 3.1f, 3.4f, 3.4f, 7) to 0.4f,
+            roundedRect2D(W, D - 1.5f, 3.2f, 3.2f, 3.6f, 3.6f, 7) to 1.8f,
+            roundedRect2D(W - 0.3f, D - 1.7f, 3.2f, 3.2f, 3.6f, 3.6f, 7) to 3.4f,
+            roundedRect2D(W - 1.6f, D - 2.9f, 3.4f, 3.4f, 3.6f, 3.6f, 7) to 4.9f,
+            roundedRect2D(W - 3.6f, D - 4.7f, 3.4f, 3.4f, 3.4f, 3.4f, 7) to 5.95f,
+            roundedRect2D(W - 5.6f, D - 6.4f, 3.0f, 3.0f, 3.0f, 3.0f, 7) to 6.42f,
+        )
+        addLoftedHull(loftRings, 0f, 0f, -0.6f, Axis3d.Y, shell)
+
+        // Twin iconic rounded front corner legs with smooth arched shoulder transition + rubber feet
         for (lx in floatArrayOf(-9.4f, 9.4f)) {
-            addCylinder(lx, 2.4f, fz - 2.3f, 3.7f, 4.4f, Axis3d.Y, 24, 0.72f, shell)
-            addCylinder(lx, 0.15f, fz - 2.3f, 2.9f, 0.65f, Axis3d.Y, 20, 0.10f, rubber, PART_BODY, 0.75f)
+            val legRings = listOf(
+                ellipse2D(3.55f, 3.55f, 24) to 0.45f,
+                ellipse2D(3.75f, 3.75f, 24) to 1.6f,
+                ellipse2D(3.68f, 3.68f, 24) to 3.4f,
+                ellipse2D(3.15f, 3.15f, 24) to 4.45f,
+                ellipse2D(2.35f, 2.35f, 24) to 4.82f,
+            )
+            addLoftedHull(legRings, lx, 0f, fz - 2.3f, Axis3d.Y, shell)
+            addCylinder(lx, 0.16f, fz - 2.3f, 2.9f, 0.58f, Axis3d.Y, 20, 0.10f, rubber, PART_BODY, 0.75f)
         }
-        // Central arched front nose hump above the NINTENDO 64 badge
-        addExtrudedPolygon(roundedRect2D(10.8f, 4.2f, 1.4f, 1.4f, 1.4f, 1.4f, 5), 2.6f, 0f, 4.4f, fz - 2.6f, Axis3d.Y, 0.65f, shell)
+        // Central arched front nose bridge cradling the trapezoidal NINTENDO 64 badge
+        val noseRings = listOf(
+            roundedRect2D(11.2f, 4.4f, 1.5f, 1.5f, 1.5f, 1.5f, 5) to 2.9f,
+            roundedRect2D(10.6f, 4.1f, 1.4f, 1.4f, 1.4f, 1.4f, 5) to 4.5f,
+            roundedRect2D(9.2f, 3.3f, 1.2f, 1.2f, 1.2f, 1.2f, 5) to 5.55f,
+        )
+        addLoftedHull(noseRings, 0f, 0f, fz - 2.65f, Axis3d.Y, shell)
 
         // Curved recessed cartridge slot + twin dark-grey spring dust doors + 16-slot cooling louver row!
         addExtrudedPolygon(roundedRect2D(14.8f, 4.6f, 1.1f, 1.1f, 1.1f, 1.1f, 5), 0.55f, 0f, 6.42f, -4.4f, Axis3d.Y, 0.18f, trim)
@@ -273,22 +313,22 @@ internal object Console3dModelLibrary {
             addBox(vx, 6.46f, -1.25f, 0.34f, 0.24f, 1.15f, cavity, PART_BODY, 0.65f)
         }
 
-        // Authentic flush charcoal-grey MEMORY EXPANSION hatch cover (NOT bright red!)
+        // Authentic flush charcoal-grey MEMORY EXPANSION hatch cover
         addExtrudedPolygon(roundedRect2D(6.8f, 4.2f, 0.85f, 0.85f, 0.85f, 0.85f, 5), 0.24f, 0f, 6.38f, 2.35f, Axis3d.Y, 0.08f, cavity, PART_BODY, 0.72f)
         addExtrudedPolygon(roundedRect2D(6.5f, 3.9f, 0.75f, 0.75f, 0.75f, 0.75f, 5), 0.28f, 0f, 6.42f, 2.35f, Axis3d.Y, 0.08f, shell)
         addBeveledBox(0f, 6.56f, 0.85f, 1.35f, 0.16f, 0.38f, 0.04f, trim)
 
         // Recessed oval wells + curved dark-grey POWER slide switch (left) & RESET pill (right)!
-        addExtrudedPolygon(roundedRect2D(2.5f, 4.2f, 1.1f, 1.1f, 1.1f, 1.1f, 5), 0.26f, -7.2f, 5.52f, 2.7f, Axis3d.Y, 0.08f, trim)
-        addExtrudedPolygon(roundedRect2D(1.9f, 3.2f, 0.85f, 0.85f, 0.85f, 0.85f, 5), 0.56f, -7.2f, 5.74f, 2.7f, Axis3d.Y, 0.18f, flap)
-        addExtrudedPolygon(roundedRect2D(2.5f, 4.2f, 1.1f, 1.1f, 1.1f, 1.1f, 5), 0.26f, 7.2f, 5.52f, 2.7f, Axis3d.Y, 0.08f, trim)
-        addExtrudedPolygon(roundedRect2D(1.9f, 3.2f, 0.85f, 0.85f, 0.85f, 0.85f, 5), 0.48f, 7.2f, 5.70f, 2.7f, Axis3d.Y, 0.16f, flap)
+        addExtrudedPolygon(roundedRect2D(2.6f, 4.3f, 1.1f, 1.1f, 1.1f, 1.1f, 5), 0.26f, -7.2f, 5.45f, 2.6f, Axis3d.Y, 0.08f, trim)
+        addExtrudedPolygon(roundedRect2D(1.9f, 3.2f, 0.85f, 0.85f, 0.85f, 0.85f, 5), 0.56f, -7.2f, 5.68f, 2.6f, Axis3d.Y, 0.18f, flap)
+        addExtrudedPolygon(roundedRect2D(2.6f, 4.3f, 1.1f, 1.1f, 1.1f, 1.1f, 5), 0.26f, 7.2f, 5.45f, 2.6f, Axis3d.Y, 0.08f, trim)
+        addExtrudedPolygon(roundedRect2D(1.9f, 3.2f, 0.85f, 0.85f, 0.85f, 0.85f, 5), 0.48f, 7.2f, 5.64f, 2.6f, Axis3d.Y, 0.16f, flap)
 
         // Iconic glossy black trapezoidal NINTENDO 64 nose badge + 4-color N cube + oval red POWER LED below!
         addDecal(
             Decal3d(
-                -2.6f, 4.35f, fz - 0.60f, 2.6f, 4.35f, fz - 0.60f,
-                2.6f, 2.15f, fz - 0.45f, -2.6f, 2.15f, fz - 0.45f,
+                -2.6f, 4.35f, fz - 0.56f, 2.6f, 4.35f, fz - 0.56f,
+                2.6f, 2.15f, fz - 0.42f, -2.6f, 2.15f, fz - 0.42f,
                 0f, 0.22f, 0.97f, style = DecalStyle.N64_BADGE,
             ),
         )
@@ -299,7 +339,6 @@ internal object Console3dModelLibrary {
         for (px in floatArrayOf(-7.1f, -3.95f, 3.95f, 7.1f)) {
             addCylinder(px, 2.35f, fz - 0.86f, 1.32f, 0.36f, Axis3d.Z, 18, 0.08f, portLight)
             addExtrudedPolygon(roundedRect2D(1.65f, 1.05f, 0.36f, 0.36f, 0.18f, 0.18f, 4), 0.22f, px, 2.38f, fz - 0.70f, Axis3d.Z, 0.04f, cavity, PART_BODY, 0.60f)
-            // 3 tiny horizontal socket pins
             for (k in -1..1) addBox(px + k * 0.42f, 2.38f, fz - 0.60f, 0.22f, 0.22f, 0.08f, portLight)
         }
 
@@ -307,20 +346,20 @@ internal object Console3dModelLibrary {
     }.build(defaultElevationDeg = 24f, defaultYawDeg = -22f)
 
     // ---------------------------------------------------------------------------------------------
-    // 4. Nintendo GameCube (DOL-001) — 1:1 from console_gc_closed_hd.jpg
-    //    Flush rounded-square lid + black jewel, grey POWER / indigo RESET & OPEN, ports ABOVE slots,
-    //    square 5×5 side exhaust vents, and BLACK rear carrying handle!
+    // 4. Nintendo GameCube (DOL-001) — 1:1 from console_gc_closed_hd.jpg & Sketchfab reference
+    //    Flush rounded-square lid + glossy jewel, grey POWER / indigo RESET & OPEN, ports + 1-4 dots
+    //    above SLOT A/B, 5×5 square side vents + finger grips, and smooth curved BLACK tubular handle!
     // ---------------------------------------------------------------------------------------------
     private fun buildGameCube3d(): ConsoleMesh3d = ConsoleMeshBuilder().apply {
         val W = 15.0f; val H = 11.0f; val D = 16.1f
         val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val indigo = mat(0xFF4F4698, MaterialRole.PRIMARY_SHELL, roughness = 0.36f, clearcoat = 0.24f)
-        val frontGrey = mat(0xFFC9CBCF, MaterialRole.SECONDARY_SHELL, roughness = 0.40f)
-        val dark = mat(0xFF1A1B20, MaterialRole.DARK_TRIM, roughness = 0.46f, clearcoat = 0.26f)
+        val indigo = mat(0xFF4F4698, MaterialRole.PRIMARY_SHELL, roughness = 0.34f, clearcoat = 0.26f)
+        val frontGrey = mat(0xFFCACCD2, MaterialRole.SECONDARY_SHELL, roughness = 0.38f, clearcoat = 0.16f)
+        val dark = mat(0xFF181920, MaterialRole.DARK_TRIM, roughness = 0.38f, clearcoat = 0.34f)
         val cavity = mat(0xFF0C0D12, MaterialRole.CAVITY, roughness = 0.88f)
         val seam = mat(0xFF282452, MaterialRole.DARK_TRIM, roughness = 0.72f)
-        val powerGrey = mat(0xFFD2D4DA, MaterialRole.BUTTON, roughness = 0.32f, clearcoat = 0.28f)
+        val powerGrey = mat(0xFFD6D8DE, MaterialRole.BUTTON, roughness = 0.30f, clearcoat = 0.30f)
         val metal = mat(0xFFC4CAD4, MaterialRole.METAL, roughness = 0.24f, metallic = 0.85f)
         val lens = mat(0xFF3A88FF, MaterialRole.CHROME, roughness = 0.12f, clearcoat = 0.9f, emissive = 0.22f)
         val led = mat(0xFFFF9826, MaterialRole.LED, roughness = 0.18f, emissive = 0.95f)
@@ -359,7 +398,6 @@ internal object Console3dModelLibrary {
         )
 
         // 1:1 EXACT TOP BUTTONS: Light-grey POWER (back-left), Indigo RESET (front-left), Indigo OPEN (front-right)!
-        // Recessed dark circular rings around each button
         addRing(-5.45f, topDeckY + 0.06f, -3.85f, 1.38f, 1.15f, 0.12f, Axis3d.Y, 20, seam)
         addCylinder(-5.45f, topDeckY + 0.18f, -3.85f, 1.15f, 0.36f, Axis3d.Y, 20, 0.10f, powerGrey)
         addRing(-5.45f, topDeckY + 0.06f, 4.95f, 1.25f, 1.02f, 0.12f, Axis3d.Y, 20, seam)
@@ -370,30 +408,43 @@ internal object Console3dModelLibrary {
         addExtrudedPolygon(roundedRect2D(2.1f, 0.42f, 0.18f, 0.18f, 0.18f, 0.18f, 4), 0.18f, 0f, topDeckY + 0.14f, 5.45f, Axis3d.Y, 0.04f, led)
         addLed(0f, topDeckY + 0.28f, 5.45f, 0xFFFF9826, 0.36f)
 
-        // 1:1 FRONT LIGHT-GREY FACEPLATE: 4 controller ports ON TOP, 2 Memory Card slots (SLOT A / SLOT B) BELOW!
+        // 1:1 FRONT LIGHT-GREY FACEPLATE: 4 controller ports + •/••/•••/•••• dots ON TOP, SLOT A / SLOT B BELOW!
         addExtrudedPolygon(roundedRect2D(W - 2.0f, 6.2f, 0.45f, 0.45f, 0.45f, 0.45f, 5), 0.42f, 0f, 5.35f, fz + 0.06f, Axis3d.Z, 0.12f, frontGrey)
         for (px in floatArrayOf(-4.5f, -1.5f, 1.5f, 4.5f)) {
-            addCylinder(px, 6.45f, fz + 0.24f, 1.05f, 0.22f, Axis3d.Z, 18, 0.04f, dark)
-            addCylinder(px, 6.45f, fz + 0.32f, 0.80f, 0.16f, Axis3d.Z, 16, 0f, cavity, PART_BODY, 0.62f)
+            addCylinder(px, 6.28f, fz + 0.24f, 1.05f, 0.22f, Axis3d.Z, 20, 0.04f, dark)
+            addCylinder(px, 6.28f, fz + 0.32f, 0.80f, 0.16f, Axis3d.Z, 18, 0f, cavity, PART_BODY, 0.62f)
         }
         for (mx in floatArrayOf(-3.15f, 3.15f)) {
-            addBeveledBox(mx, 3.55f, fz + 0.22f, 4.45f, 1.05f, 0.20f, 0.06f, frontGrey)
-            addBox(mx, 3.55f, fz + 0.30f, 3.90f, 0.36f, 0.12f, cavity, PART_BODY, 0.68f)
+            addBeveledBox(mx, 3.68f, fz + 0.22f, 4.45f, 0.98f, 0.20f, 0.06f, frontGrey)
+            addBox(mx, 3.68f, fz + 0.30f, 3.90f, 0.34f, 0.12f, cavity, PART_BODY, 0.68f)
         }
+        addDecal(
+            Decal3d(
+                -6.3f, 8.20f, fz + 0.29f, 6.3f, 8.20f, fz + 0.29f,
+                6.3f, 2.48f, fz + 0.29f, -6.3f, 2.48f, fz + 0.29f,
+                0f, 0f, 1f, style = DecalStyle.GC_FACEPLATE_MARKS,
+            ),
+        )
 
-        // 1:1 SQUARE 5×5 RECESSED LOUVERED SIDE EXHAUST GRILLES (left & right!)
+        // 1:1 SQUARE 5×5 RECESSED LOUVERED SIDE EXHAUST GRILLES + molded lower side finger-grip arches!
         for (sx in floatArrayOf(-W * 0.5f - 0.02f, W * 0.5f + 0.02f)) {
-            addBox(sx, 5.85f, -0.2f, 0.24f, 5.4f, 5.6f, cavity, PART_BODY, 0.64f)
+            addBox(sx, 6.05f, -0.2f, 0.24f, 5.2f, 5.5f, cavity, PART_BODY, 0.64f)
             for (k in -2..2) {
-                addBox(sx, 5.85f + k * 1.05f, -0.2f, 0.28f, 0.24f, 5.6f, indigo)
-                addBox(sx, 5.85f, -0.2f + k * 1.08f, 0.28f, 5.4f, 0.24f, indigo)
+                addBox(sx, 6.05f + k * 1.02f, -0.2f, 0.28f, 0.24f, 5.5f, indigo)
+                addBox(sx, 6.05f, -0.2f + k * 1.06f, 0.28f, 5.2f, 0.24f, indigo)
             }
+            // Molded dark side handle finger-grip recess beneath each exhaust vent
+            addBox(sx, 2.75f, -0.2f, 0.18f, 0.62f, 4.4f, seam, PART_BODY, 0.72f)
         }
 
-        // 1:1 BLACK CURVED REAR CARRYING HANDLE ARCH!
-        addBeveledBox(-4.6f, 8.8f, bz - 1.25f, 1.15f, 1.15f, 2.7f, 0.22f, dark)
-        addBeveledBox(4.6f, 8.8f, bz - 1.25f, 1.15f, 1.15f, 2.7f, 0.22f, dark)
-        addBeveledBox(0f, 8.8f, bz - 2.30f, 10.35f, 1.20f, 1.25f, 0.32f, dark)
+        // 1:1 SMOOTH CURVED BLACK TUBULAR REAR CARRYING HANDLE ARCH!
+        addCurvedArch(
+            cx = 0f, cy = 8.75f, cz = bz + 0.10f,
+            spanX = 9.4f, reachZ = 2.65f,
+            tubeRadiusX = 0.56f, tubeRadiusY = 0.52f,
+            cornerRadius = 1.65f, tubeSegs = 14,
+            mat = dark,
+        )
 
         addRearIoCluster(0f, 3.2f, bz - 0.05f, 10.6f, 2.6f, includeRca = false)
     }.build(defaultElevationDeg = 22f, defaultYawDeg = -28f)
@@ -527,13 +578,20 @@ internal object Console3dModelLibrary {
             }
         }
 
-        // Articulated 3D motorized front disc tray (slides smoothly out along +Z!)
+        // Articulated 3D motorized front disc tray (slides smoothly out along +Z!) + tiny 4-color PS emblem!
         val trayCx = 5.05f; val trayW = 13.8f; val trayY = zb + lh * 1.45f
         addBeveledBox(trayCx, trayY, fz - 6.6f, trayW, 0.52f, 13.4f, 0.08f, base, PART_TRAY)
         addRing(trayCx, trayY + 0.28f, fz - 6.6f, 5.95f, 5.45f, 0.16f, Axis3d.Y, 28, shell, PART_TRAY)
         addCylinder(trayCx, trayY + 0.24f, fz - 6.6f, 5.45f, 0.12f, Axis3d.Y, 28, 0f, groove, PART_TRAY, 0.68f)
         addCylinder(trayCx, trayY + 0.34f, fz - 6.6f, 0.85f, 0.24f, Axis3d.Y, 16, 0.04f, metal, PART_TRAY)
         addBeveledBox(trayCx, trayY + 0.35f, fz + 0.06f, trayW + 0.1f, lh * 2.1f, 0.32f, 0.06f, shell, PART_TRAY)
+        addDecal(
+            Decal3d(
+                trayCx - 0.68f, trayY + 0.92f, fz + 0.25f, trayCx + 0.68f, trayY + 0.92f, fz + 0.25f,
+                trayCx + 0.68f, trayY - 0.20f, fz + 0.25f, trayCx - 0.68f, trayY - 0.20f, fz + 0.25f,
+                0f, 0f, 1f, partId = PART_TRAY, text = "ICON_ONLY", style = DecalStyle.PS1_BADGE,
+            ),
+        )
         addJoint(JointSpec(partId = PART_TRAY, openTransZ = 11.2f))
 
         // 2 Memory Card slots + 2 DualShock 2 3-bay controller sockets (left front)
@@ -542,21 +600,27 @@ internal object Console3dModelLibrary {
             addBeveledBox(cx, 4.2f, fz + 0.08f, 4.0f, 0.88f, 0.24f, 0.06f, groove)
         }
 
-        // Right-column POWER (green) & EJECT (blue) buttons + glowing LEDs!
+        // Right-column POWER (green) & EJECT (blue) buttons + glowing LEDs + crisp white SONY logo!
         addBeveledBox(13.5f, 6.6f, fz + 0.10f, 1.15f, 1.15f, 0.24f, 0.06f, base)
         addBox(13.5f, 6.6f, fz + 0.24f, 0.42f, 0.42f, 0.12f, greenLed)
         addLed(13.5f, 6.6f, fz + 0.34f, 0xFF2EE86C, 0.35f)
         addBeveledBox(13.5f, 4.1f, fz + 0.10f, 1.15f, 1.15f, 0.24f, 0.06f, base)
         addBox(13.5f, 4.1f, fz + 0.24f, 0.42f, 0.42f, 0.12f, blueLed)
         addLed(13.5f, 4.1f, fz + 0.34f, 0xFF3388FF, 0.32f)
-
-        // Iconic blue PS2 top branding decal!
         addDecal(
             Decal3d(
-                -5.6f, H + 0.06f, -3.2f, 5.6f, H + 0.06f, -3.2f,
-                5.6f, H + 0.06f, 3.2f, -5.6f, H + 0.06f, 3.2f,
-                0f, 1f, 0f, text = "PS2", subText = "PlayStation 2",
-                textArgb = 0xFF3A7BFF.toInt(),
+                11.8f, 2.35f, fz + 0.08f, 14.6f, 2.35f, fz + 0.08f,
+                14.6f, 1.45f, fz + 0.08f, 11.8f, 1.45f, fz + 0.08f,
+                0f, 0f, 1f, text = "SONY", textArgb = 0xFFE6EAF4.toInt(), style = DecalStyle.PORT_LABEL,
+            ),
+        )
+
+        // Iconic geometric blue line-art PS2 + PlayStation 2 top branding decal matching console_ps2.webp!
+        addDecal(
+            Decal3d(
+                -7.2f, H + 0.06f, -3.8f, 7.2f, H + 0.06f, -3.8f,
+                7.2f, H + 0.06f, 3.6f, -7.2f, H + 0.06f, 3.6f,
+                0f, 1f, 0f, style = DecalStyle.PS2_TOP_LOGO,
             ),
         )
 
@@ -624,38 +688,54 @@ internal object Console3dModelLibrary {
     }.build(defaultElevationDeg = 12f, defaultYawDeg = -32f)
 
     // ---------------------------------------------------------------------------------------------
-    // 8. Nintendo Switch (HAC-001) — Sleek Tablet + Neon Blue & Neon Red Joy-Cons + Rear Kickstand!
+    // 8. Nintendo Switch (HAC-001) — 1:1 from console_switch.webp (Laserdesign)
+    //    Glossy dark-glass 6.2" screen with studio reflection, Neon Blue/Red Joy-Cons, recessed
+    //    stick collars, top Game Card flap & articulated rear kickstand!
     // ---------------------------------------------------------------------------------------------
     private fun buildSwitch3d(): ConsoleMesh3d = ConsoleMeshBuilder().apply {
         val tabW = 17.3f; val H = 10.2f; val D = 1.42f
         val jcW = 3.45f; val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val tablet = mat(0xFF1F2127, MaterialRole.DARK_TRIM, roughness = 0.36f, clearcoat = 0.22f)
-        val glass = mat(0xFF0E1016, MaterialRole.SCREEN_GLASS, roughness = 0.08f, clearcoat = 0.96f)
-        val neonBlue = mat(0xFF0AB9E6, MaterialRole.PRIMARY_SHELL, roughness = 0.32f, clearcoat = 0.32f)
-        val neonRed = mat(0xFFFF3C28, MaterialRole.ACCENT, roughness = 0.32f, clearcoat = 0.32f)
-        val btn = mat(0xFF1A1B20, MaterialRole.BUTTON, roughness = 0.38f)
-        val stick = mat(0xFF282A32, MaterialRole.RUBBER, roughness = 0.65f)
-        val metal = mat(0xFFA0A6B2, MaterialRole.METAL, roughness = 0.25f, metallic = 0.8f)
+        val tablet = mat(0xFF1F2127, MaterialRole.DARK_TRIM, roughness = 0.36f, clearcoat = 0.24f)
+        val glass = mat(0xFF0A0D14, MaterialRole.SCREEN_GLASS, roughness = 0.05f, clearcoat = 0.98f)
+        val neonBlue = mat(0xFF0AB9E6, MaterialRole.PRIMARY_SHELL, roughness = 0.32f, clearcoat = 0.30f)
+        val neonRed = mat(0xFFFF3C28, MaterialRole.ACCENT, roughness = 0.32f, clearcoat = 0.30f)
+        val btn = mat(0xFF1A1B20, MaterialRole.BUTTON, roughness = 0.36f)
+        val collar = mat(0xFF12141A, MaterialRole.CAVITY, roughness = 0.72f)
+        val stick = mat(0xFF282B34, MaterialRole.RUBBER, roughness = 0.62f)
+        val metal = mat(0xFFA0A6B2, MaterialRole.METAL, roughness = 0.24f, metallic = 0.85f)
 
         addInternalPcb(0f, 0f, 0f, tabW * 0.85f, H * 0.78f, D * 0.45f)
 
         addBeveledBox(0f, 0f, 0f, tabW, H, D, 0.20f, tablet)
-        addBeveledBox(0f, 0f, fz + 0.04f, tabW - 0.7f, H - 0.7f, 0.12f, 0.06f, glass)
+        addBeveledBox(0f, 0f, fz + 0.04f, tabW - 0.65f, H - 0.65f, 0.12f, 0.06f, glass)
+        // Sleek glossy obsidian glass display catching studio HDRI reflection (matching console_switch.webp!)
         addDecal(
             Decal3d(
-                -7.0f, 4.0f, fz + 0.14f, 7.0f, 4.0f, fz + 0.14f,
-                7.0f, -4.0f, fz + 0.14f, -7.0f, -4.0f, fz + 0.14f,
-                0f, 0f, 1f, text = "NINTENDO SWITCH",
-                textArgb = 0xFFFFFFFF.toInt(), bgArgb = 0xFFE60012.toInt(), accentArgb = 0xFFFF5252.toInt(),
+                -7.1f, 4.05f, fz + 0.14f, 7.1f, 4.05f, fz + 0.14f,
+                7.1f, -4.05f, fz + 0.14f, -7.1f, -4.05f, fz + 0.14f,
+                0f, 0f, 1f, text = "",
+                textArgb = 0x55FFFFFF, bgArgb = 0xFF111622.toInt(), accentArgb = 0xFF263854.toInt(),
                 style = DecalStyle.SCREEN_BOOT,
             ),
         )
+        // Subtle translucent Switch icon centered on the glossy dark glass
+        addDecal(
+            Decal3d(
+                -2.6f, 2.0f, fz + 0.16f, 2.6f, 2.0f, fz + 0.16f,
+                2.6f, -2.0f, fz + 0.16f, -2.6f, -2.0f, fz + 0.16f,
+                0f, 0f, 1f, style = DecalStyle.SWITCH_LOGO,
+            ),
+        )
+        // Crisp dark Joy-Con attachment rail seams
+        addBox(-tabW * 0.5f, 0f, 0f, 0.18f, H - 0.3f, D + 0.04f, collar)
+        addBox(tabW * 0.5f, 0f, 0f, 0.18f, H - 0.3f, D + 0.04f, collar)
 
-        // Left Neon Blue Joy-Con (with -, Capture, stick, directional buttons, L & ZL!)
-        val lx = -(tabW * 0.5f + jcW * 0.5f - 0.08f)
+        // Left Neon Blue Joy-Con (with -, Capture, recessed collar + stick, directional buttons, L & ZL!)
+        val lx = -(tabW * 0.5f + jcW * 0.5f - 0.06f)
         addExtrudedPolygon(roundedRect2D(jcW, H, 1.85f, 0.12f, 0.12f, 1.85f, 6), D, lx, 0f, 0f, Axis3d.Z, 0.26f, neonBlue)
-        addCylinder(lx + 0.1f, 2.0f, fz + 0.36f, 0.92f, 0.62f, Axis3d.Z, 18, 0.14f, stick)
+        addCylinder(lx + 0.1f, 2.0f, fz + 0.12f, 1.06f, 0.16f, Axis3d.Z, 20, 0.04f, collar)
+        addCylinder(lx + 0.1f, 2.0f, fz + 0.40f, 0.88f, 0.58f, Axis3d.Z, 20, 0.14f, stick)
         for (o in arrayOf(0f to 0.92f, 0f to -0.92f, -0.92f to 0f, 0.92f to 0f)) {
             addCylinder(lx + 0.1f + o.first, -1.6f + o.second, fz + 0.18f, 0.34f, 0.28f, Axis3d.Z, 12, 0.06f, btn)
         }
@@ -664,23 +744,28 @@ internal object Console3dModelLibrary {
         addBeveledBox(lx - 0.2f, H * 0.5f + 0.08f, -0.05f, jcW * 0.72f, 0.38f, D * 0.78f, 0.12f, btn)
         addBeveledBox(lx - 0.15f, H * 0.38f, bz - 0.24f, jcW * 0.64f, 1.55f, 0.42f, 0.14f, btn) // ZL
 
-        // Right Neon Red Joy-Con (with +, Home, ABXY, lower stick, R & ZR!)
-        val rx = (tabW * 0.5f + jcW * 0.5f - 0.08f)
+        // Right Neon Red Joy-Con (with +, Home, ABXY, recessed collar + lower stick, R & ZR!)
+        val rx = (tabW * 0.5f + jcW * 0.5f - 0.06f)
         addExtrudedPolygon(roundedRect2D(jcW, H, 0.12f, 1.85f, 1.85f, 0.12f, 6), D, rx, 0f, 0f, Axis3d.Z, 0.26f, neonRed)
         for (o in arrayOf(0f to 0.92f, 0f to -0.92f, -0.92f to 0f, 0.92f to 0f)) {
             addCylinder(rx - 0.1f + o.first, 2.0f + o.second, fz + 0.18f, 0.34f, 0.28f, Axis3d.Z, 12, 0.06f, btn)
         }
-        addCylinder(rx - 0.1f, -1.6f, fz + 0.36f, 0.92f, 0.62f, Axis3d.Z, 18, 0.14f, stick)
+        addCylinder(rx - 0.1f, -1.6f, fz + 0.12f, 1.06f, 0.16f, Axis3d.Z, 20, 0.04f, collar)
+        addCylinder(rx - 0.1f, -1.6f, fz + 0.40f, 0.88f, 0.58f, Axis3d.Z, 20, 0.14f, stick)
         addBox(rx - 0.95f, 3.65f, fz + 0.14f, 0.58f, 0.16f, 0.14f, btn) // plus h
         addBox(rx - 0.95f, 3.65f, fz + 0.14f, 0.16f, 0.58f, 0.14f, btn) // plus v
         addCylinder(rx - 0.85f, -3.55f, fz + 0.14f, 0.28f, 0.14f, Axis3d.Z, 12, 0.04f, btn) // home
         addBeveledBox(rx + 0.2f, H * 0.5f + 0.08f, -0.05f, jcW * 0.72f, 0.38f, D * 0.78f, 0.12f, btn)
         addBeveledBox(rx + 0.15f, H * 0.38f, bz - 0.24f, jcW * 0.64f, 1.55f, 0.42f, 0.14f, btn) // ZR
 
+        // Top heatsink vent, power/volume rocker, 3.5mm audio jack, hinged Game Card flap, and rear kickstand!
         addBox(0.8f, H * 0.5f + 0.02f, 0f, 3.6f, 0.16f, 0.65f, metal)
         addBeveledBox(-6.5f, H * 0.5f + 0.08f, 0f, 0.75f, 0.20f, 0.32f, 0.05f, btn)
         addBeveledBox(-4.6f, H * 0.5f + 0.08f, 0f, 1.75f, 0.20f, 0.32f, 0.05f, btn)
-        addBeveledBox(5.6f, H * 0.5f + 0.05f, 0f, 2.6f, 0.18f, 0.65f, 0.05f, tablet, PART_LID)
+        addCylinder(3.4f, H * 0.5f + 0.02f, 0f, 0.22f, 0.16f, Axis3d.Y, 12, 0f, collar) // 3.5mm jack
+        addBox(5.6f, H * 0.5f + 0.02f, 0f, 2.3f, 0.14f, 0.52f, collar) // Game Card slot recess
+        addBeveledBox(5.6f, H * 0.5f + 0.08f, 0f, 2.5f, 0.18f, 0.68f, 0.05f, tablet, PART_SECONDARY_FLAP)
+        addJoint(JointSpec(partId = PART_SECONDARY_FLAP, pivotX = 6.85f, pivotY = H * 0.5f + 0.08f, pivotZ = 0f, openRotZDeg = -78f))
         addBeveledBox(-4.6f, -1.8f, bz - 0.08f, 2.1f, 5.2f, 0.18f, 0.06f, tablet, PART_LID)
         addJoint(JointSpec(partId = PART_LID, pivotX = -4.6f, pivotY = 0.8f, pivotZ = bz - 0.06f, openRotXDeg = -46f))
 
@@ -694,22 +779,24 @@ internal object Console3dModelLibrary {
     }.build(defaultElevationDeg = 8f, defaultYawDeg = -20f)
 
     // ---------------------------------------------------------------------------------------------
-    // 9. Game Boy (DMG-01) & Game Boy Color (CGB-01) — 1:1 from tools/console3d/gb.py
-    //    Twin bezel stripes, -26° angled SELECT/START pills, 6 diagonal -60° speaker slots, side wheels!
+    // 9. Game Boy (DMG-01) & Game Boy Color (CGB-01) — 1:1 from console_gb.webp & console_gbc.webp
+    //    DMG: Twin stripes, navy Nintendo GAME BOY, oblique A/B oval well, -26° pills, 6 diagonal slits.
+    //    GBC: Smooth curved bottom chin arc, curved black rainbow COLOR bezel, horizontal pills, dot speaker!
     // ---------------------------------------------------------------------------------------------
     private fun buildGameBoy3d(isColor: Boolean): ConsoleMesh3d = ConsoleMeshBuilder().apply {
         val W = if (isColor) 7.8f else 9.0f
         val H = if (isColor) 13.3f else 14.8f
-        val D = if (isColor) 2.7f else 3.2f
+        val D = if (isColor) 2.65f else 3.2f
         val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val shellHex = if (isColor) 0xFF7032A8 else 0xFFCFCBC6
-        val body = mat(shellHex, MaterialRole.PRIMARY_SHELL, roughness = if (isColor) 0.34f else 0.44f, clearcoat = if (isColor) 0.30f else 0.16f)
-        val bezel = mat(if (isColor) 0xFF282930 else 0xFF6B6971, MaterialRole.DARK_TRIM, roughness = 0.36f)
-        val lcd = mat(if (isColor) 0xFF3E6A8C else 0xFF6C7D22, MaterialRole.SCREEN_LCD, roughness = 0.14f, clearcoat = 0.88f)
-        val black = mat(0xFF1B1C20, MaterialRole.BUTTON, roughness = 0.38f)
-        val abMat = mat(if (isColor) 0xFF1F2026 else 0xFF9E1058, MaterialRole.ACCENT, roughness = 0.28f, clearcoat = 0.42f)
-        val pill = mat(0xFF606068, MaterialRole.RUBBER, roughness = 0.65f)
+        val shellHex = if (isColor) 0xFF6B2CA6 else 0xFFCFCBC6
+        val body = mat(shellHex, MaterialRole.PRIMARY_SHELL, roughness = if (isColor) 0.30f else 0.42f, clearcoat = if (isColor) 0.34f else 0.16f)
+        val wellMat = mat(if (isColor) 0xFF56208A else 0xFFB8B4AE, MaterialRole.SECONDARY_SHELL, roughness = 0.48f)
+        val bezel = mat(if (isColor) 0xFF1F2127 else 0xFF6B6971, MaterialRole.DARK_TRIM, roughness = if (isColor) 0.24f else 0.36f, clearcoat = if (isColor) 0.48f else 0.16f)
+        val lcd = mat(if (isColor) 0xFF28485E else 0xFF6C7D22, MaterialRole.SCREEN_LCD, roughness = 0.12f, clearcoat = 0.90f)
+        val black = mat(0xFF1B1C20, MaterialRole.BUTTON, roughness = 0.36f)
+        val abMat = mat(if (isColor) 0xFF1E2026 else 0xFF9E1058, MaterialRole.ACCENT, roughness = 0.26f, clearcoat = 0.46f)
+        val pill = mat(if (isColor) 0xFF3E404A else 0xFF606068, MaterialRole.RUBBER, roughness = 0.62f)
         val seam = mat(0xFF8C8B86, MaterialRole.DARK_TRIM, roughness = 0.65f)
         val cavity = mat(0xFF14151A, MaterialRole.CAVITY, roughness = 0.88f)
         val gold = mat(0xFFD2AA44, MaterialRole.METAL, roughness = 0.28f, metallic = 0.85f)
@@ -717,19 +804,34 @@ internal object Console3dModelLibrary {
 
         addInternalPcb(0f, 0f, 0f, W * 0.78f, H * 0.82f, D * 0.45f)
 
-        val rBR = if (isColor) 1.55f else 2.35f
-        addExtrudedPolygon(roundedRect2D(W, H, 0.55f, rBR, 0.55f, 0.55f, 6), D, 0f, 0f, 0f, Axis3d.Z, 0.30f, body)
-
-        // Authentic DMG-01 top cap overhang & horizontal seam groove
-        if (!isColor) {
+        if (isColor) {
+            // 1:1 GBC smooth curved bottom chin arc + gently pillowed lofted shell matching console_gbc.webp!
+            val gbcRings = listOf(
+                buildGbcOutline(W * 0.91f, H * 0.95f) to -D * 0.50f,
+                buildGbcOutline(W * 0.98f, H * 0.99f) to -D * 0.28f,
+                buildGbcOutline(W, H) to 0.0f,
+                buildGbcOutline(W * 0.99f, H * 0.99f) to D * 0.32f,
+                buildGbcOutline(W * 0.95f, H * 0.97f) to D * 0.50f,
+            )
+            addLoftedHull(gbcRings, 0f, 0f, 0f, Axis3d.Z, body)
+        } else {
+            // Iconic DMG-01 boxy silhouette with signature large bottom-right quarter-circle curve!
+            addExtrudedPolygon(roundedRect2D(W, H, 0.55f, 2.35f, 0.55f, 0.55f, 7), D, 0f, 0f, 0f, Axis3d.Z, 0.30f, body)
+            // Authentic DMG-01 top cap overhang & horizontal seam groove
             addBox(0f, H * 0.42f, fz + 0.02f, W - 0.2f, 0.08f, 0.08f, seam)
             addBox(-3.9f, H * 0.45f, fz + 0.02f, 0.08f, 0.75f, 0.08f, seam)
             addBox(3.1f, H * 0.45f, fz + 0.02f, 0.08f, 0.75f, 0.08f, seam)
         }
 
-        // Screen bezel + authentic magenta/navy twin stripes + recessed LCD + red BATTERY LED!
-        val bx = -0.2f; val by = H * 0.21f
-        addExtrudedPolygon(roundedRect2D(W * 0.79f, H * 0.40f, 0.26f, 1.35f, 0.26f, 0.26f, 5), 0.18f, bx, by, fz + 0.04f, Axis3d.Z, 0.05f, bezel)
+        // Screen bezel + authentic DMG stripes OR GBC rainbow COLOR bezel logo + LCD + red POWER LED!
+        val bx = if (isColor) 0f else -0.2f
+        val by = H * 0.21f
+        val bezelOutline = if (isColor) {
+            roundedRect2D(W * 0.84f, H * 0.43f, 0.95f, 0.95f, 0.55f, 0.55f, 6)
+        } else {
+            roundedRect2D(W * 0.79f, H * 0.40f, 0.26f, 1.35f, 0.26f, 0.26f, 5)
+        }
+        addExtrudedPolygon(bezelOutline, 0.18f, bx, by, fz + 0.04f, Axis3d.Z, 0.05f, bezel)
         if (!isColor) {
             addDecal(
                 Decal3d(
@@ -738,48 +840,92 @@ internal object Console3dModelLibrary {
                     0f, 0f, 1f, style = DecalStyle.GB_BEZEL_STRIPES,
                 ),
             )
+            // Iconic navy "Nintendo GAME BOY" logo printed right below the DMG bezel!
+            addDecal(
+                Decal3d(
+                    -W * 0.42f, by - H * 0.21f, fz + 0.05f, W * 0.24f, by - H * 0.21f, fz + 0.05f,
+                    W * 0.24f, by - H * 0.27f, fz + 0.05f, -W * 0.42f, by - H * 0.27f, fz + 0.05f,
+                    0f, 0f, 1f, style = DecalStyle.DMG_LOGO,
+                ),
+            )
+        } else {
+            // Iconic rainbow "GAME BOY COLOR" wordmark along the bottom of the curved black GBC bezel!
+            addDecal(
+                Decal3d(
+                    -W * 0.34f, by - H * 0.135f, fz + 0.15f, W * 0.34f, by - H * 0.135f, fz + 0.15f,
+                    W * 0.34f, by - H * 0.200f, fz + 0.15f, -W * 0.34f, by - H * 0.200f, fz + 0.15f,
+                    0f, 0f, 1f, style = DecalStyle.GBC_BEZEL_LOGO,
+                ),
+            )
         }
-        addBox(bx + 0.15f, by - 0.06f, fz + 0.13f, W * 0.51f, W * 0.49f, 0.06f, lcd)
+
+        val lcdCx = bx + if (isColor) 0f else 0.15f
+        val lcdCy = by + if (isColor) 0.30f else -0.06f
+        val lcdW = W * if (isColor) 0.56f else 0.51f
+        val lcdH = W * if (isColor) 0.51f else 0.49f
+        addBox(lcdCx, lcdCy, fz + 0.13f, lcdW, lcdH, 0.06f, lcd)
         addDecal(
             Decal3d(
-                bx + 0.15f - W * 0.24f, by - 0.06f + W * 0.23f, fz + 0.18f,
-                bx + 0.15f + W * 0.24f, by - 0.06f + W * 0.23f, fz + 0.18f,
-                bx + 0.15f + W * 0.24f, by - 0.06f - W * 0.23f, fz + 0.18f,
-                bx + 0.15f - W * 0.24f, by - 0.06f - W * 0.23f, fz + 0.18f,
+                lcdCx - lcdW * 0.47f, lcdCy + lcdH * 0.47f, fz + 0.18f,
+                lcdCx + lcdW * 0.47f, lcdCy + lcdH * 0.47f, fz + 0.18f,
+                lcdCx + lcdW * 0.47f, lcdCy - lcdH * 0.47f, fz + 0.18f,
+                lcdCx - lcdW * 0.47f, lcdCy - lcdH * 0.47f, fz + 0.18f,
                 0f, 0f, 1f,
-                text = if (isColor) "GAME BOY" else "Nintendo",
+                text = if (isColor) "" else "Nintendo",
                 textArgb = if (isColor) 0xFFFFFFFF.toInt() else 0xFF1D2A0A.toInt(),
-                bgArgb = if (isColor) 0xFF2858A8.toInt() else 0xFF7B902A.toInt(),
-                accentArgb = if (isColor) 0xFFE63946.toInt() else 0xFF9AB03C.toInt(),
+                bgArgb = if (isColor) 0xFF1F384A.toInt() else 0xFF7B902A.toInt(),
+                accentArgb = if (isColor) 0xFF3E6884.toInt() else 0xFF9AB03C.toInt(),
                 style = DecalStyle.SCREEN_BOOT,
             ),
         )
-        addCylinder(-W * 0.35f, by + 0.65f, fz + 0.14f, 0.18f, 0.10f, Axis3d.Z, 12, 0f, led)
-        addLed(-W * 0.35f, by + 0.65f, fz + 0.22f, 0xFFFF242E, 0.28f)
+        addCylinder(-W * 0.35f, by + 0.72f, fz + 0.14f, 0.18f, 0.10f, Axis3d.Z, 12, 0f, led)
+        addLed(-W * 0.35f, by + 0.72f, fz + 0.22f, 0xFFFF242E, 0.28f)
 
-        // Real 3D Cross D-Pad + round A/B buttons inside dark collars!
-        addDPad(-W * 0.29f, -H * 0.18f, fz + 0.20f, 2.15f, 0.78f, 0.44f, black)
-        addCylinder(W * 0.30f, -H * 0.14f, fz + 0.18f, 0.62f, 0.46f, Axis3d.Z, 18, 0.12f, abMat)
-        addCylinder(W * 0.14f, -H * 0.21f, fz + 0.18f, 0.62f, 0.46f, Axis3d.Z, 18, 0.12f, abMat)
-
-        // Authentic -26° angled SELECT & START rubber pills!
-        for (px in floatArrayOf(-0.95f, 0.55f)) {
-            withTilt(px, -H * 0.33f, fz + 0.10f, rotZDeg = 26f) {
-                addBeveledBox(px, -H * 0.33f, fz + 0.10f, 1.15f, 0.32f, 0.24f, 0.09f, pill)
+        // Real 3D Cross D-Pad with circular recessed dish + thumb dimple + A/B buttons!
+        val dpx = -W * 0.28f; val dpy = -H * 0.17f
+        addCylinder(dpx, dpy, fz + 0.04f, 1.18f, 0.08f, Axis3d.Z, 20, 0f, wellMat)
+        addDPad(dpx, dpy, fz + 0.20f, 2.05f, 0.74f, 0.42f, black)
+        addCylinder(dpx, dpy, fz + 0.42f, 0.24f, 0.06f, Axis3d.Z, 12, 0f, cavity)
+        if (!isColor) {
+            // Recessed oblique oval bezel cradling the magenta B & A buttons (signature DMG detail!)
+            withTilt(W * 0.22f, -H * 0.175f, fz + 0.05f, rotZDeg = 24f) {
+                addExtrudedPolygon(roundedRect2D(3.15f, 1.62f, 0.78f, 0.78f, 0.78f, 0.78f, 6), 0.10f, W * 0.22f, -H * 0.175f, fz + 0.05f, Axis3d.Z, 0.03f, wellMat)
             }
         }
+        addCylinder(W * 0.30f, -H * 0.135f, fz + 0.18f, 0.58f, 0.44f, Axis3d.Z, 18, 0.12f, abMat)
+        addCylinder(W * 0.14f, -H * 0.205f, fz + 0.18f, 0.58f, 0.44f, Axis3d.Z, 18, 0.12f, abMat)
 
-        // Authentic 6 diagonal (-58°) speaker grille slots in the curved bottom-right corner!
-        for (i in 0..5) {
-            val sx = 1.15f + i * 0.44f
-            val sy = -H * 0.42f + i * 0.22f
-            withTilt(sx, sy, fz + 0.04f, rotZDeg = 32f) {
-                addBox(sx, sy, fz + 0.04f, 0.15f, 1.25f, 0.10f, cavity, PART_BODY, 0.68f)
+        if (isColor) {
+            // Authentic GBC horizontal SELECT & START dark rubber pills + circular dot-matrix speaker cluster!
+            for (px in floatArrayOf(-0.82f, 0.82f)) {
+                addExtrudedPolygon(roundedRect2D(1.08f, 0.34f, 0.16f, 0.16f, 0.16f, 0.16f, 4), 0.22f, px, -H * 0.34f, fz + 0.10f, Axis3d.Z, 0.06f, pill)
+            }
+            val spCx = W * 0.27f; val spCy = -H * 0.36f
+            for (ry in -2..2) {
+                for (rx in -2..2) {
+                    if (rx * rx + ry * ry <= 5) {
+                        addCylinder(spCx + rx * 0.32f, spCy + ry * 0.32f, fz + 0.03f, 0.08f, 0.08f, Axis3d.Z, 8, 0f, cavity)
+                    }
+                }
+            }
+        } else {
+            // Authentic DMG -26° angled SELECT & START rubber pills + 6 diagonal speaker slots!
+            for (px in floatArrayOf(-0.95f, 0.55f)) {
+                withTilt(px, -H * 0.33f, fz + 0.10f, rotZDeg = 26f) {
+                    addBeveledBox(px, -H * 0.33f, fz + 0.10f, 1.15f, 0.32f, 0.24f, 0.09f, pill)
+                }
+            }
+            for (i in 0..5) {
+                val sx = 1.15f + i * 0.44f
+                val sy = -H * 0.42f + i * 0.22f
+                withTilt(sx, sy, fz + 0.04f, rotZDeg = 32f) {
+                    addBox(sx, sy, fz + 0.04f, 0.15f, 1.25f, 0.10f, cavity, PART_BODY, 0.68f)
+                }
             }
         }
         // Side volume & contrast thumbwheels
-        addCylinder(W * 0.5f - 0.15f, 2.2f, 0f, 0.62f, 0.28f, Axis3d.X, 14, 0.04f, pill)
-        addCylinder(-W * 0.5f + 0.15f, 2.2f, 0f, 0.62f, 0.28f, Axis3d.X, 14, 0.04f, pill)
+        addCylinder(W * 0.5f - 0.15f, 2.2f, 0f, 0.56f, 0.26f, Axis3d.X, 14, 0.04f, pill)
+        addCylinder(-W * 0.5f + 0.15f, 2.2f, 0f, 0.56f, 0.26f, Axis3d.X, 14, 0.04f, pill)
 
         // Rear recessed Game Pak bay + gold pins + battery cover + serial plate
         addBeveledBox(0f, H * 0.24f, bz - 0.04f, W * 0.74f, H * 0.36f, 0.34f, 0.10f, cavity, PART_BODY, 0.62f)
@@ -796,27 +942,31 @@ internal object Console3dModelLibrary {
     }.build(defaultElevationDeg = 8f, defaultYawDeg = -22f)
 
     // ---------------------------------------------------------------------------------------------
-    // 10. Game Boy Advance (AGB-001) — 1:1 from console_gba_hd.jpg
-    //     True arched organic widebody contour, trapezoidal dark screen bezel, 5 horizontal speaker
-    //     slits lower-right, tiny START/SELECT circles lower-left, curved L/R shoulder triggers!
+    // 10. Game Boy Advance (AGB-001) — 1:1 smooth pillowed 5-ring lofted ergonomic contour!
     // ---------------------------------------------------------------------------------------------
     private fun buildGba3d(): ConsoleMesh3d = ConsoleMeshBuilder().apply {
         val W = 14.4f; val H = 8.2f; val D = 2.45f
         val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val indigo = mat(0xFF544CA8, MaterialRole.PRIMARY_SHELL, roughness = 0.36f, clearcoat = 0.24f)
-        val grey = mat(0xFFC5C7CE, MaterialRole.SECONDARY_SHELL, roughness = 0.36f, clearcoat = 0.22f)
-        val bezel = mat(0xFF1F2127, MaterialRole.DARK_TRIM, roughness = 0.26f, clearcoat = 0.45f)
-        val btn = mat(0xFFD2D4DC, MaterialRole.BUTTON, roughness = 0.32f)
+        val indigo = mat(0xFF544CA8, MaterialRole.PRIMARY_SHELL, roughness = 0.34f, clearcoat = 0.26f)
+        val grey = mat(0xFFC5C7CE, MaterialRole.SECONDARY_SHELL, roughness = 0.34f, clearcoat = 0.24f)
+        val bezel = mat(0xFF1D1F26, MaterialRole.DARK_TRIM, roughness = 0.22f, clearcoat = 0.52f)
+        val btn = mat(0xFFD2D4DC, MaterialRole.BUTTON, roughness = 0.30f)
         val cavity = mat(0xFF101116, MaterialRole.CAVITY, roughness = 0.88f)
         val gold = mat(0xFFD2AA44, MaterialRole.METAL, roughness = 0.28f, metallic = 0.85f)
         val led = mat(0xFF34EB6E, MaterialRole.LED, roughness = 0.18f, emissive = 0.95f)
 
         addInternalPcb(0f, 0f, 0f, W * 0.78f, H * 0.70f, D * 0.45f)
 
-        // True organic arched GBA contour (gently bowed top crest & bottom palm belly + ergonomic side arcs!)
-        val gbaBody2D = buildArchedGbaOutline(W, H)
-        addExtrudedPolygon(gbaBody2D, D, 0f, 0f, 0f, Axis3d.Z, 0.38f, indigo)
+        // True 5-ring smooth pillowed GBA lofted hull (curves gently outward like injection-molded AGB-001!)
+        val gbaRings = listOf(
+            buildArchedGbaOutline(W * 0.92f, H * 0.91f) to -D * 0.50f,
+            buildArchedGbaOutline(W * 0.99f, H * 0.98f) to -D * 0.26f,
+            buildArchedGbaOutline(W, H) to 0.0f,
+            buildArchedGbaOutline(W * 0.99f, H * 0.98f) to D * 0.28f,
+            buildArchedGbaOutline(W * 0.93f, H * 0.92f) to D * 0.50f,
+        )
+        addLoftedHull(gbaRings, 0f, 0f, 0f, Axis3d.Z, indigo)
 
         // Sculpted light-grey side grip bumpers & curved L/R shoulder triggers hugging the top arcs!
         addExtrudedPolygon(roundedRect2D(1.05f, 5.2f, 0.45f, 0.2f, 0.2f, 0.45f, 4), D * 0.74f, -W * 0.482f, -0.35f, 0f, Axis3d.Z, 0.14f, grey)
@@ -828,12 +978,19 @@ internal object Console3dModelLibrary {
             addExtrudedPolygon(roundedRect2D(3.8f, 0.92f, 0.2f, 0.2f, 0.65f, 0.3f, 4), D * 0.84f, 5.0f, 3.65f, -0.05f, Axis3d.Z, 0.18f, grey)
         }
 
-        // Exact curved trapezoidal dark-grey screen bezel (wider at top, slightly tapered at bottom!)
+        // Exact curved trapezoidal dark-grey screen bezel + embossed Nintendo above!
         val bezelPts = listOf(
             -3.75f to -2.75f, 3.75f to -2.75f,
             4.15f to 2.95f, -4.15f to 2.95f,
         )
         addExtrudedPolygon(bezelPts, 0.16f, 0f, 0.10f, fz + 0.04f, Axis3d.Z, 0.05f, bezel)
+        addDecal(
+            Decal3d(
+                -1.8f, 3.55f, fz + 0.06f, 1.8f, 3.55f, fz + 0.06f,
+                1.8f, 3.05f, fz + 0.06f, -1.8f, 3.05f, fz + 0.06f,
+                0f, 0f, 1f, text = "Nintendo", textArgb = 0xFF8C86CE.toInt(), style = DecalStyle.PORT_LABEL,
+            ),
+        )
         addDecal(
             Decal3d(
                 -3.15f, 2.50f, fz + 0.15f, 3.15f, 2.50f, fz + 0.15f,
@@ -843,7 +1000,6 @@ internal object Console3dModelLibrary {
                 style = DecalStyle.SCREEN_BOOT,
             ),
         )
-        // Iconic GAME BOY ADVANCE wordmark right along the bottom of the dark trapezoidal bezel!
         addDecal(
             Decal3d(
                 -3.3f, -1.78f, fz + 0.15f, 3.3f, -1.78f, fz + 0.15f,
@@ -858,7 +1014,6 @@ internal object Console3dModelLibrary {
         addCylinder(-4.65f, -2.15f, fz + 0.14f, 0.26f, 0.26f, Axis3d.Z, 12, 0.06f, btn) // SELECT
         addCylinder(4.55f, 0.25f, fz + 0.18f, 0.62f, 0.44f, Axis3d.Z, 18, 0.12f, btn) // B
         addCylinder(5.85f, 0.85f, fz + 0.18f, 0.62f, 0.44f, Axis3d.Z, 18, 0.12f, btn) // A
-        // 5 horizontal speaker grille slits lower-right (exact match to console_gba_hd.jpg!)
         for (i in 0..4) {
             addBox(5.15f, -1.35f - i * 0.36f, fz + 0.04f, 1.85f, 0.14f, 0.10f, cavity, PART_BODY, 0.66f)
         }
@@ -987,26 +1142,38 @@ internal object Console3dModelLibrary {
     }.build(defaultElevationDeg = 22f, defaultYawDeg = -24f)
 
     // ---------------------------------------------------------------------------------------------
-    // 12. Sony PSP (PSP-1000) — Glossy piano-black candybar + twin rear palm grips + hinged chrome UMD ring!
+    // 12. Sony PSP (PSP-1000) — 1:1 from console_psp.webp (Ilya Ostrovsky)
+    //     Pillowed glossy piano-black candybar, segmented 4-dir pad & clear face buttons in dishes,
+    //     bottom HOME·VOL·PSP·SELECT·START bar, mirror-chrome trim & hinged rear UMD ring!
     // ---------------------------------------------------------------------------------------------
     private fun buildPsp3d(): ConsoleMesh3d = ConsoleMeshBuilder().apply {
-        val W = 17.0f; val H = 7.4f; val D = 2.25f
+        val W = 17.0f; val H = 7.4f; val D = 2.28f
         val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val piano = mat(0xFF16181F, MaterialRole.PRIMARY_SHELL, roughness = 0.08f, clearcoat = 0.98f)
-        val matteGrip = mat(0xFF22242C, MaterialRole.SECONDARY_SHELL, roughness = 0.46f)
-        val chrome = mat(0xFFD6DCE6, MaterialRole.CHROME, roughness = 0.14f, metallic = 0.92f, clearcoat = 0.72f)
-        val steel = mat(0xFFA2AAB6, MaterialRole.METAL, roughness = 0.26f, metallic = 0.86f)
-        val glass = mat(0xFF0A0C12, MaterialRole.SCREEN_GLASS, roughness = 0.06f, clearcoat = 0.98f)
-        val btn = mat(0xFF282B36, MaterialRole.BUTTON, roughness = 0.22f, clearcoat = 0.70f)
-        val clear = mat(0xFFD2DAE6, MaterialRole.CHROME, roughness = 0.12f, clearcoat = 0.92f)
+        val piano = mat(0xFF14161D, MaterialRole.PRIMARY_SHELL, roughness = 0.06f, clearcoat = 0.98f)
+        val matteGrip = mat(0xFF22242C, MaterialRole.SECONDARY_SHELL, roughness = 0.44f)
+        val dishMat = mat(0xFF1D2028, MaterialRole.DARK_TRIM, roughness = 0.30f, clearcoat = 0.48f)
+        val chrome = mat(0xFFD8DEE8, MaterialRole.CHROME, roughness = 0.12f, metallic = 0.94f, clearcoat = 0.78f)
+        val steel = mat(0xFFA2AAB6, MaterialRole.METAL, roughness = 0.24f, metallic = 0.88f)
+        val glass = mat(0xFF0A0C12, MaterialRole.SCREEN_GLASS, roughness = 0.05f, clearcoat = 0.98f)
+        val btn = mat(0xFF282B36, MaterialRole.BUTTON, roughness = 0.20f, clearcoat = 0.78f)
+        val clear = mat(0xFFD4DCE8, MaterialRole.CHROME, roughness = 0.10f, clearcoat = 0.94f)
         val cavity = mat(0xFF0B0C10, MaterialRole.CAVITY, roughness = 0.88f)
         val led = mat(0xFF34EB6E, MaterialRole.LED, roughness = 0.16f, emissive = 0.95f)
 
         addInternalPcb(0f, 0f, 0f, W * 0.78f, H * 0.70f, D * 0.40f)
 
-        addExtrudedPolygon(roundedRect2D(W, H, 3.3f, 3.3f, 3.3f, 3.3f, 8), D, 0f, 0f, 0f, Axis3d.Z, 0.34f, piano)
-        addExtrudedPolygon(roundedRect2D(W + 0.14f, H + 0.14f, 3.35f, 3.35f, 3.35f, 3.35f, 8), 0.36f, 0f, 0f, 0f, Axis3d.Z, 0.06f, chrome)
+        // Smooth 5-ring pillowed lofted candybar hull + mirror-chrome perimeter frame!
+        val pspRings = listOf(
+            roundedRect2D(W * 0.93f, H * 0.90f, 3.0f, 3.0f, 3.0f, 3.0f, 8) to -D * 0.50f,
+            roundedRect2D(W * 0.99f, H * 0.98f, 3.25f, 3.25f, 3.25f, 3.25f, 8) to -D * 0.26f,
+            roundedRect2D(W, H, 3.35f, 3.35f, 3.35f, 3.35f, 8) to 0.0f,
+            roundedRect2D(W * 0.99f, H * 0.98f, 3.25f, 3.25f, 3.25f, 3.25f, 8) to D * 0.28f,
+            roundedRect2D(W * 0.94f, H * 0.92f, 3.05f, 3.05f, 3.05f, 3.05f, 8) to D * 0.50f,
+        )
+        addLoftedHull(pspRings, 0f, 0f, 0f, Axis3d.Z, piano)
+        addExtrudedPolygon(roundedRect2D(W + 0.14f, H + 0.14f, 3.38f, 3.38f, 3.38f, 3.38f, 8), 0.34f, 0f, 0f, 0f, Axis3d.Z, 0.06f, chrome)
+
         // Twin contoured rear ergonomic palm swells flanking the UMD door!
         addExtrudedPolygon(roundedRect2D(4.2f, 6.2f, 2.0f, 0.6f, 0.6f, 2.0f, 6), 0.48f, -6.1f, 0f, bz - 0.12f, Axis3d.Z, 0.18f, matteGrip)
         addExtrudedPolygon(roundedRect2D(4.2f, 6.2f, 0.6f, 2.0f, 2.0f, 0.6f, 6), 0.48f, 6.1f, 0f, bz - 0.12f, Axis3d.Z, 0.18f, matteGrip)
@@ -1015,31 +1182,55 @@ internal object Console3dModelLibrary {
         addExtrudedPolygon(roundedRect2D(3.8f, 0.75f, 0.2f, 0.2f, 0.4f, 0.7f, 4), D * 0.78f, -5.6f, H * 0.49f, 0f, Axis3d.Z, 0.14f, clear)
         addExtrudedPolygon(roundedRect2D(3.8f, 0.75f, 0.2f, 0.2f, 0.7f, 0.4f, 4), D * 0.78f, 5.6f, H * 0.49f, 0f, Axis3d.Z, 0.14f, clear)
 
-        // 4.3" widescreen glossy LCD
-        addBox(0f, 0.22f, fz + 0.04f, 9.6f, 5.45f, 0.08f, glass)
+        // 4.3" widescreen glossy LCD with sleek obsidian studio reflection (matching console_psp.webp!)
+        addBox(0f, 0.28f, fz + 0.04f, 9.6f, 5.45f, 0.08f, glass)
         addDecal(
             Decal3d(
-                -4.65f, 2.80f, fz + 0.12f, 4.65f, 2.80f, fz + 0.12f,
-                4.65f, -2.35f, fz + 0.12f, -4.65f, -2.35f, fz + 0.12f,
-                0f, 0f, 1f, text = "PSP", subText = "PlayStation Portable",
-                textArgb = 0xFFFFFFFF.toInt(), bgArgb = 0xFF102448.toInt(), accentArgb = 0xFF3E8EFF.toInt(),
+                -4.65f, 2.86f, fz + 0.12f, 4.65f, 2.86f, fz + 0.12f,
+                4.65f, -2.30f, fz + 0.12f, -4.65f, -2.30f, fz + 0.12f,
+                0f, 0f, 1f, text = "",
+                textArgb = 0xFFFFFFFF.toInt(), bgArgb = 0xFF0E1626.toInt(), accentArgb = 0xFF284878.toInt(),
                 style = DecalStyle.SCREEN_BOOT,
             ),
         )
+        // Crisp SONY branding top-right & PSP bottom curved strip
+        addDecal(
+            Decal3d(
+                4.9f, 3.15f, fz + 0.06f, 7.1f, 3.15f, fz + 0.06f,
+                7.1f, 2.50f, fz + 0.06f, 4.9f, 2.50f, fz + 0.06f,
+                0f, 0f, 1f, text = "SONY", textArgb = 0xFFD8DEE8.toInt(), style = DecalStyle.PORT_LABEL,
+            ),
+        )
 
-        addDPad(-6.45f, 1.05f, fz + 0.14f, 2.0f, 0.65f, 0.32f, btn)
-        addCylinder(-6.45f, -1.45f, fz + 0.18f, 0.62f, 0.30f, Axis3d.Z, 16, 0.08f, btn)
+        // Authentic PSP-1000 segmented 4-direction buttons inside a recessed circular dish + analog nub!
+        addCylinder(-6.40f, 1.05f, fz + 0.04f, 1.32f, 0.08f, Axis3d.Z, 22, 0f, dishMat)
+        addBeveledBox(-6.40f, 1.72f, fz + 0.14f, 0.56f, 0.72f, 0.24f, 0.06f, clear)
+        addBeveledBox(-6.40f, 0.38f, fz + 0.14f, 0.56f, 0.72f, 0.24f, 0.06f, clear)
+        addBeveledBox(-7.08f, 1.05f, fz + 0.14f, 0.72f, 0.56f, 0.24f, 0.06f, clear)
+        addBeveledBox(-5.72f, 1.05f, fz + 0.14f, 0.72f, 0.56f, 0.24f, 0.06f, clear)
+        addCylinder(-6.40f, -1.48f, fz + 0.05f, 0.74f, 0.08f, Axis3d.Z, 18, 0f, cavity)
+        addCylinder(-6.40f, -1.48f, fz + 0.18f, 0.62f, 0.26f, Axis3d.Z, 18, 0.08f, btn)
+
+        // Authentic 4 clear-capped face buttons inside a recessed circular dish (right)!
+        addCylinder(6.40f, 0.85f, fz + 0.04f, 1.48f, 0.08f, Axis3d.Z, 22, 0f, dishMat)
         for (o in arrayOf(0f to 0.92f, 0f to -0.92f, -0.92f to 0f, 0.92f to 0f)) {
-            addCylinder(6.45f + o.first, 0.75f + o.second, fz + 0.14f, 0.36f, 0.26f, Axis3d.Z, 14, 0.06f, btn)
+            addCylinder(6.40f + o.first, 0.85f + o.second, fz + 0.14f, 0.38f, 0.26f, Axis3d.Z, 16, 0.07f, clear)
         }
-        // Lower semi-circular HOME / Vol / Select / Start bar
-        for (bx in floatArrayOf(-3.8f, -2.1f, -0.6f, 0.8f, 2.3f, 3.8f)) {
-            addBeveledBox(bx, -3.02f, fz + 0.08f, 0.88f, 0.30f, 0.16f, 0.06f, btn)
+        // Lower semi-circular HOME / - VOL + / PSP / SELECT / START control bar!
+        for (bx in floatArrayOf(-3.9f, -2.2f, -1.1f, 2.2f, 3.8f)) {
+            addBeveledBox(bx, -3.18f, fz + 0.07f, 0.80f, 0.22f, 0.14f, 0.05f, btn)
         }
+        addDecal(
+            Decal3d(
+                -4.7f, -2.32f, fz + 0.14f, 4.7f, -2.32f, fz + 0.14f,
+                4.7f, -3.02f, fz + 0.14f, -4.7f, -3.02f, fz + 0.14f,
+                0f, 0f, 1f, style = DecalStyle.PSP_FRONT_BAR,
+            ),
+        )
         addCylinder(7.65f, -0.85f, fz + 0.12f, 0.16f, 0.12f, Axis3d.Z, 12, 0f, led)
         addLed(7.65f, -0.85f, fz + 0.22f, 0xFF34EB6E, 0.28f)
 
-        // Rear brushed stainless-steel UMD cage + articulated hinged door with wide chrome PSP ring!
+        // Rear brushed stainless-steel UMD cage + articulated hinged door with wide mirror-chrome PSP ring!
         addBox(0f, 0.1f, bz + 0.18f, 6.8f, 5.4f, 0.45f, cavity, PART_BODY, 0.60f)
         addRing(0f, 0.1f, bz + 0.08f, 2.55f, 2.15f, 0.16f, Axis3d.Z, 24, steel, PART_BODY, 0.88f)
         addCylinder(0f, 0.1f, bz + 0.04f, 0.68f, 0.22f, Axis3d.Z, 16, 0.04f, steel)
@@ -1057,54 +1248,90 @@ internal object Console3dModelLibrary {
     }.build(defaultElevationDeg = 8f, defaultYawDeg = -22f)
 
     // ---------------------------------------------------------------------------------------------
-    // 13. Sega Genesis / Mega Drive Model 2 — Matte-black angular deck + red circular dome ring!
+    // 13. Sega Genesis Model 2 (MK-1631) — 1:1 from console_genesis.webp (zerescas)
+    //     Matte charcoal angular deck, large recessed oval bowl + raised oval cartridge dome with
+    //     white oval GENESIS badge, rear top louvers, recessed front pill channel with POWER/LED/RESET!
     // ---------------------------------------------------------------------------------------------
     private fun buildGenesis3d(): ConsoleMesh3d = ConsoleMeshBuilder().apply {
         val W = 22.0f; val H = 4.9f; val D = 21.2f
         val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val black = mat(0xFF1E2025, MaterialRole.PRIMARY_SHELL, roughness = 0.42f, clearcoat = 0.20f)
-        val trim = mat(0xFF2B2D34, MaterialRole.SECONDARY_SHELL, roughness = 0.46f)
-        val red = mat(0xFFD82828, MaterialRole.ACCENT, roughness = 0.30f, clearcoat = 0.35f)
+        val black = mat(0xFF1F2127, MaterialRole.PRIMARY_SHELL, roughness = 0.42f, clearcoat = 0.22f)
+        val trim = mat(0xFF2B2E36, MaterialRole.SECONDARY_SHELL, roughness = 0.46f, clearcoat = 0.18f)
+        val bowlDark = mat(0xFF15171C, MaterialRole.DARK_TRIM, roughness = 0.58f)
+        val btnMat = mat(0xFF343740, MaterialRole.BUTTON, roughness = 0.36f)
         val cavity = mat(0xFF0A0B0E, MaterialRole.CAVITY, roughness = 0.88f)
         val gold = mat(0xFFD2AA44, MaterialRole.METAL, roughness = 0.28f, metallic = 0.85f)
         val led = mat(0xFFFF242E, MaterialRole.LED, roughness = 0.18f, emissive = 0.95f)
 
         addInternalPcb(0f, 2.0f, 0f, W * 0.80f, 1.8f, D * 0.80f)
 
-        addTrapezoidBox(0f, 2.35f, 0f, W, D, W - 1.2f, D - 1.2f, H, black)
-        addCylinder(0f, H + 0.14f, -0.8f, 7.6f, 0.52f, Axis3d.Y, 32, 0.16f, trim)
-        addRing(0f, H + 0.42f, -0.8f, 6.85f, 6.25f, 0.12f, Axis3d.Y, 32, red)
-        addBox(0f, H + 0.36f, -0.8f, 10.6f, 0.42f, 2.35f, cavity, PART_BODY, 0.58f)
-        addBox(0f, H + 0.22f, -0.8f, 9.2f, 0.18f, 0.34f, gold)
-        addBeveledBox(-6.6f, H + 0.16f, 6.4f, 2.2f, 0.45f, 2.2f, 0.10f, red)
-        addBeveledBox(6.6f, H + 0.16f, 6.4f, 1.8f, 0.45f, 1.8f, 0.10f, trim)
-        addCylinder(0f, H + 0.16f, 7.4f, 0.26f, 0.18f, Axis3d.Y, 12, 0f, led)
-        addLed(0f, H + 0.32f, 7.4f, 0xFFFF242E, 0.34f)
+        // Tapered square-ish charcoal-black Model 2 lower + upper deck
+        addTrapezoidBox(0f, 2.35f, 0f, W, D, W - 1.4f, D - 1.4f, H, black)
+
+        // 12 rear top cooling louver slots across the back edge!
+        for (i in 0 until 12) {
+            val lx = -7.7f + i * 1.40f
+            addBox(lx, H + 0.02f, bz + 2.3f, 0.72f, 0.22f, 1.65f, cavity, PART_BODY, 0.68f)
+        }
+
+        // Signature Genesis Model 2 large recessed OVAL bowl + raised oval cartridge dome!
+        addExtrudedPolygon(ellipse2D(9.2f, 6.4f, 32), 0.18f, 0f, H + 0.04f, -0.5f, Axis3d.Y, 0.06f, bowlDark, PART_BODY, 0.82f)
+        val domeRings = listOf(
+            ellipse2D(7.7f, 5.1f, 32) to H + 0.08f,
+            ellipse2D(7.2f, 4.6f, 32) to H + 0.44f,
+            ellipse2D(6.4f, 4.1f, 32) to H + 0.62f,
+        )
+        addLoftedHull(domeRings, 0f, 0f, -0.5f, Axis3d.Y, trim)
+        // Deep cartridge slot + twin dark-grey spring dust flaps + gold pins
+        addBox(0f, H + 0.56f, -1.4f, 10.6f, 0.36f, 2.20f, cavity, PART_BODY, 0.58f)
+        addBeveledBox(0f, H + 0.66f, -1.92f, 10.2f, 0.14f, 0.86f, 0.03f, btnMat)
+        addBeveledBox(0f, H + 0.66f, -0.88f, 10.2f, 0.14f, 0.86f, 0.03f, btnMat)
+        addBox(0f, H + 0.48f, -1.4f, 9.2f, 0.16f, 0.32f, gold)
+        // Iconic white oval GENESIS badge seated cleanly on the flat oval dome crown!
+        addDecal(
+            Decal3d(
+                -3.6f, H + 0.68f, 0.10f, 3.6f, H + 0.68f, 0.10f,
+                3.6f, H + 0.68f, 2.05f, -3.6f, H + 0.68f, 2.05f,
+                0f, 1f, 0f, style = DecalStyle.GENESIS_BADGE,
+            ),
+        )
+
+        // Recessed front pill channel holding flat oval POWER (left), 3-slot red LED grille (center), RESET (right)!
+        addExtrudedPolygon(roundedRect2D(11.4f, 2.35f, 1.15f, 1.15f, 1.15f, 1.15f, 6), 0.16f, 0f, H + 0.06f, 6.75f, Axis3d.Y, 0.04f, bowlDark, PART_BODY, 0.78f)
+        addExtrudedPolygon(roundedRect2D(2.75f, 1.45f, 0.70f, 0.70f, 0.70f, 0.70f, 5), 0.42f, -3.55f, H + 0.24f, 6.75f, Axis3d.Y, 0.10f, btnMat)
+        addExtrudedPolygon(roundedRect2D(2.75f, 1.45f, 0.70f, 0.70f, 0.70f, 0.70f, 5), 0.42f, 3.55f, H + 0.24f, 6.75f, Axis3d.Y, 0.10f, btnMat)
+        // 3-slot red power LED grille dead-center between POWER & RESET!
+        for (k in -1..1) {
+            addBox(k * 0.44f, H + 0.18f, 6.75f, 0.24f, 0.22f, 0.85f, led)
+        }
+        addLed(0f, H + 0.34f, 6.75f, 0xFFFF242E, 0.38f)
+
+        // Front SEGA badge + 2 recessed 9-pin controller ports
+        addDecal(
+            Decal3d(
+                -2.6f, H + 0.12f, 8.3f, 2.6f, H + 0.12f, 8.3f,
+                2.6f, H + 0.12f, 9.5f, -2.6f, H + 0.12f, 9.5f,
+                0f, 1f, 0f, text = "SEGA", textArgb = 0xFFD8DCE6.toInt(), style = DecalStyle.PORT_LABEL,
+            ),
+        )
         for (px in floatArrayOf(-4.5f, 4.5f)) {
             addBox(px, 2.1f, fz - 0.18f, 3.6f, 1.35f, 0.35f, cavity, PART_BODY, 0.65f)
         }
-        addDecal(
-            Decal3d(
-                -4.8f, H + 0.18f, 8.2f, 4.8f, H + 0.18f, 8.2f,
-                4.8f, H + 0.18f, 9.6f, -4.8f, H + 0.18f, 9.6f,
-                0f, 1f, 0f, text = "SEGA GENESIS", textArgb = 0xFFDCDFE8.toInt(),
-            ),
-        )
         addRearIoCluster(0f, 2.2f, bz + 0.25f, 10.2f, 2.2f, includeRca = false)
     }.build(defaultElevationDeg = 24f, defaultYawDeg = -26f)
 
     // ---------------------------------------------------------------------------------------------
     // 14. Sega Dreamcast (HKT-3020) — 1:1 from console_dc.webp
-    //     Sweeping rear wing, recessed POWER & OPEN buttons, protruding 4-port block + SEGA logo,
-    //     orange swirl + Dreamcast wordmark, triangular orange LED, right cooling slots & Modem!
+    //     Sweeping rear wing, flank embossing dots, recessed POWER & OPEN buttons, protruding 4-port
+    //     block + SEGA logo, orange swirl + Dreamcast wordmark, triangular orange LED, right Modem!
     // ---------------------------------------------------------------------------------------------
     private fun buildDreamcast3d(): ConsoleMesh3d = ConsoleMeshBuilder().apply {
         val W = 19.0f; val H = 7.4f; val D = 19.5f
         val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val white = mat(0xFFECEEEB, MaterialRole.PRIMARY_SHELL, roughness = 0.36f, clearcoat = 0.22f)
-        val grey = mat(0xFFD4D7DA, MaterialRole.SECONDARY_SHELL, roughness = 0.44f)
+        val white = mat(0xFFECEEEB, MaterialRole.PRIMARY_SHELL, roughness = 0.34f, clearcoat = 0.24f)
+        val grey = mat(0xFFD4D7DA, MaterialRole.SECONDARY_SHELL, roughness = 0.42f)
         val seam = mat(0xFF9EA2AA, MaterialRole.DARK_TRIM, roughness = 0.62f)
         val dark = mat(0xFF202228, MaterialRole.DARK_TRIM, roughness = 0.52f)
         val cavity = mat(0xFF0C0D12, MaterialRole.CAVITY, roughness = 0.88f)
@@ -1114,8 +1341,16 @@ internal object Console3dModelLibrary {
 
         addInternalPcb(0f, 3.0f, 0f, W * 0.78f, 2.8f, D * 0.78f)
 
-        // Compact square Dreamcast chassis with subtle rear wing step
+        // Compact square Dreamcast chassis + sculpted rear wing step
         addExtrudedPolygon(roundedRect2D(W, D, 1.4f, 1.4f, 1.0f, 1.0f, 5), H, 0f, H * 0.5f, 0f, Axis3d.Y, 0.34f, white)
+        addBeveledBox(0f, H - 0.55f, bz + 1.6f, W + 0.30f, 1.35f, 3.4f, 0.24f, white)
+        // 4 subtle embossed flank dots along each side of the GD-ROM lid (signature Dreamcast shell texture!)
+        for (side in floatArrayOf(-8.35f, 8.35f)) {
+            for (k in 0..3) {
+                addCylinder(side, H + 0.08f, -3.6f + k * 2.1f, 0.22f, 0.12f, Axis3d.Y, 10, 0.02f, seam)
+            }
+        }
+
         // Recessed circular GD-ROM optical drive bay cleanly seated on top!
         addOpticalDiscBay(0f, H, -0.55f, radius = 6.2f, depth = 1.45f, wallMat = dark, floorMat = cavity, metalMat = metal, lensMat = lens)
 
@@ -1161,14 +1396,19 @@ internal object Console3dModelLibrary {
     }.build(defaultElevationDeg = 24f, defaultYawDeg = -26f)
 
     // ---------------------------------------------------------------------------------------------
-    // 15. Sega Saturn (MK-80000) & 16. Sega CD (Genesis + CD Model 2)
+    // 15. Sega Saturn Model 2 (MK-80000A) — 1:1 from console_saturn.webp (evansharp)
+    //     LARGE FLUSH ROUNDED-RECTANGLE CD LID with horizontal sculpted finger-ridge & ringed-planet
+    //     SEGA SATURN logo, sweeping curved front chin with SEGA wordmark + 2 silver-rimmed ports,
+    //     flat round grey POWER & RESET buttons on the front shoulders!
     // ---------------------------------------------------------------------------------------------
     private fun buildSaturn3d(): ConsoleMesh3d = ConsoleMeshBuilder().apply {
-        val W = 26.0f; val D = 23.0f
+        val W = 26.0f; val D = 23.0f; val topY = 7.2f
         val fz = D * 0.5f; val bz = -D * 0.5f
 
-        val charcoal = mat(0xFF23252C, MaterialRole.PRIMARY_SHELL, roughness = 0.42f, clearcoat = 0.22f)
-        val trim = mat(0xFF323540, MaterialRole.SECONDARY_SHELL, roughness = 0.46f)
+        val charcoal = mat(0xFF21232B, MaterialRole.PRIMARY_SHELL, roughness = 0.38f, clearcoat = 0.24f)
+        val lidMat = mat(0xFF272A34, MaterialRole.SECONDARY_SHELL, roughness = 0.36f, clearcoat = 0.28f)
+        val btnGrey = mat(0xFF565A66, MaterialRole.BUTTON, roughness = 0.38f)
+        val seam = mat(0xFF121318, MaterialRole.DARK_TRIM, roughness = 0.72f)
         val dark = mat(0xFF16171C, MaterialRole.DARK_TRIM, roughness = 0.54f)
         val cavity = mat(0xFF0A0B0F, MaterialRole.CAVITY, roughness = 0.88f)
         val metal = mat(0xFFC2C8D2, MaterialRole.METAL, roughness = 0.24f, metallic = 0.85f)
@@ -1176,28 +1416,56 @@ internal object Console3dModelLibrary {
         val led = mat(0xFF34EB6E, MaterialRole.LED, roughness = 0.18f, emissive = 0.95f)
 
         addInternalPcb(0f, 3.2f, 0f, W * 0.80f, 2.8f, D * 0.78f)
-        addTrapezoidBox(0f, 3.6f, 0f, W, D, W - 1.4f, D - 1.4f, 7.2f, charcoal)
-        addBeveledBox(0f, 6.8f, -1.2f, W - 2.6f, 1.4f, D - 4.2f, 0.36f, trim)
-        addBox(0f, 7.52f, -7.8f, 10.6f, 0.36f, 1.85f, cavity, PART_BODY, 0.60f)
 
-        addOpticalDiscBay(0f, 7.50f, 1.2f, radius = 6.2f, depth = 1.45f, wallMat = dark, floorMat = cavity, metalMat = metal, lensMat = lens)
-        addCylinder(0f, 8.04f, 1.2f, 7.05f, 0.58f, Axis3d.Y, 32, 0.18f, charcoal, PART_LID)
-        addCylinder(0f, 7.72f, 1.2f, 1.75f, 0.12f, Axis3d.Y, 20, 0.03f, dark, PART_LID)
-        addJoint(JointSpec(partId = PART_LID, pivotX = 0f, pivotY = 7.98f, pivotZ = -5.65f, openRotXDeg = -75f))
+        // Sculpted charcoal lower + upper stepped Model 2 hull with sweeping front chin!
+        addTrapezoidBox(0f, 3.5f, 0f, W, D, W - 1.2f, D - 1.2f, topY, charcoal)
+        // Side louvered cooling vents along both left & right flanks
+        for (sx in floatArrayOf(-W * 0.49f, W * 0.49f)) {
+            for (k in -4..3) {
+                addBox(sx, 4.6f, k * 1.45f, 0.24f, 1.85f, 0.58f, cavity, PART_BODY, 0.70f)
+            }
+        }
+        // Rear expansion cartridge slot behind the CD lid
+        addBeveledBox(0f, topY + 0.10f, bz + 2.6f, 11.4f, 0.34f, 2.25f, 0.08f, dark)
+        addBox(0f, topY + 0.20f, bz + 2.6f, 10.4f, 0.26f, 1.45f, cavity, PART_BODY, 0.60f)
+
+        // Recessed circular CD optical drive bay cleanly seated under the large rectangular lid!
+        addOpticalDiscBay(0f, topY, 1.0f, radius = 6.2f, depth = 1.45f, wallMat = dark, floorMat = cavity, metalMat = metal, lensMat = lens)
+
+        // 1:1 LARGE FLUSH ROUNDED-RECTANGLE CD LID with horizontal sculpted finger-ridge & planet logo!
+        addExtrudedPolygon(roundedRect2D(17.4f, 14.8f, 2.0f, 2.0f, 1.6f, 1.6f, 6), 0.12f, 0f, topY + 0.06f, 1.0f, Axis3d.Y, 0f, seam)
+        addExtrudedPolygon(roundedRect2D(16.8f, 14.2f, 1.8f, 1.8f, 1.4f, 1.4f, 6), 0.52f, 0f, topY + 0.36f, 1.0f, Axis3d.Y, 0.16f, lidMat, PART_LID)
+        // Sculpted horizontal raised ridge across the middle of the Saturn lid!
+        addBeveledBox(0f, topY + 0.68f, 1.6f, 15.6f, 0.24f, 1.15f, 0.10f, lidMat, PART_LID)
+        addCylinder(0f, topY + 0.16f, 1.0f, 1.75f, 0.12f, Axis3d.Y, 20, 0.03f, dark, PART_LID)
+        addJoint(JointSpec(partId = PART_LID, pivotX = 0f, pivotY = topY + 0.36f, pivotZ = -6.0f, openRotXDeg = -75f))
         addDecal(
             Decal3d(
-                -4.5f, 8.36f, 0.2f, 4.5f, 8.36f, 0.2f,
-                4.5f, 8.36f, 2.2f, -4.5f, 8.36f, 2.2f,
-                0f, 1f, 0f, partId = PART_LID, text = "SEGA SATURN", textArgb = 0xFFD4D8E2.toInt(),
+                -4.6f, topY + 0.66f, 2.4f, 4.6f, topY + 0.66f, 2.4f,
+                4.6f, topY + 0.66f, 7.2f, -4.6f, topY + 0.66f, 7.2f,
+                0f, 1f, 0f, partId = PART_LID, style = DecalStyle.SATURN_LID_LOGO,
             ),
         )
-        addBeveledBox(-8.6f, 6.45f, 7.8f, 2.4f, 0.55f, 1.6f, 0.16f, trim)
-        addBeveledBox(-5.6f, 6.45f, 7.8f, 2.2f, 0.55f, 1.5f, 0.16f, trim)
-        addBeveledBox(8.6f, 6.45f, 7.8f, 2.4f, 0.55f, 1.6f, 0.16f, trim)
-        addBox(-9.2f, 6.50f, 9.6f, 0.85f, 0.18f, 0.32f, led)
-        addLed(-9.2f, 6.66f, 9.6f, 0xFF34EB6E, 0.36f)
+
+        // Iconic Model 2 flat ROUND grey POWER (front-left), RESET (next to it), and OPEN (front-right) buttons!
+        addCylinder(-9.8f, topY + 0.18f, 6.2f, 1.15f, 0.36f, Axis3d.Y, 20, 0.08f, btnGrey)
+        addCylinder(-9.8f, topY + 0.16f, 3.2f, 0.92f, 0.32f, Axis3d.Y, 18, 0.07f, btnGrey)
+        addCylinder(9.8f, topY + 0.18f, 6.2f, 1.15f, 0.36f, Axis3d.Y, 20, 0.08f, btnGrey)
+        // Green POWER LED slit on front-left shoulder
+        addBox(-9.8f, topY + 0.14f, 8.8f, 0.85f, 0.18f, 0.34f, led)
+        addLed(-9.8f, topY + 0.30f, 8.8f, 0xFF34EB6E, 0.36f)
+
+        // Sweeping front chin with crisp white SEGA wordmark above 2 silver-rimmed controller ports!
+        addDecal(
+            Decal3d(
+                -4.0f, 5.85f, fz - 0.10f, 4.0f, 5.85f, fz - 0.10f,
+                4.0f, 4.30f, fz - 0.10f, -4.0f, 4.30f, fz - 0.10f,
+                0f, 0f, 1f, text = "SEGA", textArgb = 0xFFEAEFF8.toInt(), style = DecalStyle.PORT_LABEL,
+            ),
+        )
         for (px in floatArrayOf(-5.6f, 5.6f)) {
-            addBox(px, 2.8f, fz - 0.18f, 4.4f, 1.55f, 0.38f, cavity, PART_BODY, 0.65f)
+            addBeveledBox(px, 2.75f, fz - 0.08f, 4.9f, 1.85f, 0.32f, 0.08f, metal)
+            addBox(px, 2.75f, fz + 0.04f, 4.2f, 1.32f, 0.22f, cavity, PART_BODY, 0.62f)
         }
         addRearIoCluster(0f, 3.1f, bz + 0.25f, 12.6f, 2.6f, includeRca = false)
     }.build(defaultElevationDeg = 24f, defaultYawDeg = -26f)
@@ -1414,6 +1682,33 @@ internal object Console3dModelLibrary {
             val x = -hw + 1.55f + cos(a).toFloat() * 1.55f
             val y = -0.15f + sin(a).toFloat() * (hh - 0.65f)
             pts.add(x to y)
+        }
+        return pts
+    }
+
+    /** Smooth curved Game Boy Color (CGB-01) silhouette with its signature arched bottom chin! */
+    private fun buildGbcOutline(w: Float, h: Float): List<Pair<Float, Float>> {
+        val hw = w * 0.5f
+        val hh = h * 0.5f
+        val rTop = w * 0.085f
+        val pts = ArrayList<Pair<Float, Float>>(36)
+        // Curved bottom chin arc (left -> right, gently drooping in the middle!)
+        for (i in 0..12) {
+            val t = i / 12f
+            val x = -hw + w * t
+            val chinDrop = sin(t * PI).toFloat() * (h * 0.065f)
+            val cornerLift = (1f - sin(t * PI).toFloat()) * (h * 0.045f)
+            pts.add(x to (-hh + cornerLift - chinDrop * 0.55f))
+        }
+        // Right side up to top-right rounded corner
+        for (i in 0..5) {
+            val a = (0.0 + 90.0 * (i / 5.0)) * (PI / 180.0)
+            pts.add((hw - rTop + cos(a).toFloat() * rTop) to (hh - rTop + sin(a).toFloat() * rTop))
+        }
+        // Top-left rounded corner down to left side
+        for (i in 0..5) {
+            val a = (90.0 + 90.0 * (i / 5.0)) * (PI / 180.0)
+            pts.add((-hw + rTop + cos(a).toFloat() * rTop) to (hh - rTop + sin(a).toFloat() * rTop))
         }
         return pts
     }

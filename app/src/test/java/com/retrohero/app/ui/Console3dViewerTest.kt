@@ -178,6 +178,45 @@ class Console3dViewerTest {
     }
 
     @Test
+    fun renderPolished3dHardwareShowcaseGrid2() {
+        compose.setContent {
+            RetroHeroTheme {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF0E1016))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    listOf(
+                        listOf("ps2", "psp"),
+                        listOf("switch", "gbc"),
+                        listOf("gb", "genesis"),
+                        listOf("saturn", "dc"),
+                    ).forEach { pair ->
+                        Row(
+                            Modifier.fillMaxWidth().weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            pair.forEach { cid ->
+                                Console3dStageCanvas(
+                                    console = cid,
+                                    edition = null,
+                                    yawDeg = 20f,
+                                    pitchDeg = -6f,
+                                    modifier = Modifier.weight(1f).fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(400)
+        save("console3d_polished_showcase_2.png")
+    }
+
+    @Test
     fun renderReal3dMultiAngleAndArticulatedShowcase() {
         compose.setContent {
             RetroHeroTheme {
