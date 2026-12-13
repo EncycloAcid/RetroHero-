@@ -1483,15 +1483,17 @@ private fun GameBoyGbaPhotoRearSlotStage(
     }
     val photo = rememberConsolePhoto(resId)
 
-    // Real front photos (Evan-Amos, public domain), straightened upright. The cart slot is on the
-    // top edge at the back, so from the front the cart slides down behind the console and stays
-    // poking out above it, as it does on the real thing. The photo is drawn over the cart.
+    // 3D renders of real models, seen from the front-right and a little above. The cart slot is on
+    // the top at the back, so the cart slides down behind the console and stays poking out above
+    // it, as it does on the real thing. The render is drawn over the cart. The slot's centre and
+    // its top (as fractions of the render) are the model's slot projected through the camera.
     val isGbc = id == "gbc"
-    val aspect = when { isGba -> 411f / 720f; isGbc -> 1246f / 720f; else -> 1098f / 720f }
-    val consoleW = when { isGba -> 320f; isGbc -> 136f; else -> 152f }
+    val aspect = when { isGba -> 508f / 720f; isGbc -> 1194f / 720f; else -> 1195f / 720f }
+    val consoleW = when { isGba -> 300f; isGbc -> 136f; else -> 142f }
     val consoleH = consoleW * aspect
-    val consoleTopY = when { isGba -> 156f; isGbc -> 114f; else -> 116f }
-    val slotCxFrac = when { isGba -> 0.50f; isGbc -> 0.50f; else -> 0.48f }
+    val consoleTopY = when { isGba -> 124f; isGbc -> 112f; else -> 112f }
+    val slotCxFrac = when { isGba -> 0.497f; isGbc -> 0.54f; else -> 0.546f }
+    val slotTopFrac = when { isGba -> 0.055f; isGbc -> 0.006f; else -> 0.012f }
     val slotOffsetX = (slotCxFrac - 0.5f) * consoleW
     // How far the seated cart sticks out above the top edge (real: DMG/GBC ~22 mm, GBA ~12 mm).
     val protrude = when { isGba -> GB_FRONT_GBA_PROTRUDE; isGbc -> GB_FRONT_GBC_PROTRUDE; else -> GB_FRONT_GB_PROTRUDE }
@@ -1502,7 +1504,7 @@ private fun GameBoyGbaPhotoRearSlotStage(
     val cartAspect = if (isGba) 35f / 57.5f else 65f / 57f
     val cartTopInset = cartH * (1f - GB_FRONT_CART_FILL * cartAspect) * 0.5f
     val startY = 8f
-    val endY = consoleTopY - protrude - cartTopInset
+    val endY = consoleTopY + consoleH * slotTopFrac - protrude - cartTopInset
     val yDp = startY + (endY - startY) * frame.insertDepth
     val clipH = consoleTopY + consoleH * 0.5f
 
@@ -1565,18 +1567,18 @@ private fun GameBoyGbaPhotoRearSlotStage(
 // Game Boy family front-photo stage: cart box sizes (dp), how far the seated cart pokes out (dp),
 // and power-LED spots as fractions of the photo.
 private const val GB_FRONT_CART_FILL = 0.65f
-private const val GB_FRONT_GB_CART_W = 130f
-private const val GB_FRONT_GBC_CART_W = 150f
-private const val GB_FRONT_GBA_CART_W = 190f
-private const val GB_FRONT_GB_PROTRUDE = 34f
-private const val GB_FRONT_GBC_PROTRUDE = 39f
-private const val GB_FRONT_GBA_PROTRUDE = 28f
-private const val GB_FRONT_GB_LED_X = 0.186f
-private const val GB_FRONT_GB_LED_Y = 0.209f
-private const val GB_FRONT_GBC_LED_X = 0.086f
-private const val GB_FRONT_GBC_LED_Y = 0.181f
-private const val GB_FRONT_GBA_LED_X = 0.825f
-private const val GB_FRONT_GBA_LED_Y = 0.170f
+private const val GB_FRONT_GB_CART_W = 128f
+private const val GB_FRONT_GBC_CART_W = 142f
+private const val GB_FRONT_GBA_CART_W = 175f
+private const val GB_FRONT_GB_PROTRUDE = 35f
+private const val GB_FRONT_GBC_PROTRUDE = 37f
+private const val GB_FRONT_GBA_PROTRUDE = 26f
+private const val GB_FRONT_GB_LED_X = 0.113f
+private const val GB_FRONT_GB_LED_Y = 0.249f
+private const val GB_FRONT_GBC_LED_X = 0.100f
+private const val GB_FRONT_GBC_LED_Y = 0.183f
+private const val GB_FRONT_GBA_LED_X = 0.800f
+private const val GB_FRONT_GBA_LED_Y = 0.290f
 
 // =================================================================================================
 // 5. REAL NINTENDO SWITCH — Photorealistic Joy-Cons + Real Top-Right Open Game Card Slot!

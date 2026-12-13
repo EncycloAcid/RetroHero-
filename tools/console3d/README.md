@@ -159,25 +159,41 @@ console_ps1 (lid up), console_ps1_body, console_ps1_lid (7 lid frames stacked, p
 The disc ellipse comes from projecting the model's own disc seat: centre (0.50, 0.645), radii
 0.212 x 0.136 of the image.
 
-## Game Boy, Game Boy Color, Game Boy Advance (front photos)
+## Game Boy, Game Boy Color, Game Boy Advance (3D renders)
 
-Back-view renders weren't recognisable, so these three use real front photos by Evan-Amos, which
-are public domain, from Wikimedia Commons:
+All three are rendered from downloaded models, seen from the front-right and slightly above.
+Shared settings: `LENS=50 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORLD=0.5 S=64`. `FIT=` takes a zero mask
+of 1000x1500 (GB, GBC) or 1500x1000 (GBA).
 
-- `console_gb.webp` from `File:Game-Boy-FL.png`
-- `console_gbc.webp` from `File:Nintendo-Game-Boy-Color-FL.png` (Atomic Purple)
-- `console_gba.webp` from `File:Nintendo-Game-Boy-Advance-Purple-FL.png` (Indigo)
+| Console | Model | Licence | Settings |
+|---|---|---|---|
+| Game Boy | "Nintendo Game Boy (Original 1989)" by lokeig, uid ad2f6be906e948f793fe722bbae5d29c | CC BY-NC 4.0 | `UNIT=100 HIDE=cartridge,chip CAM=22,14,100` |
+| Game Boy Color (Teal) | "Game Boy Color" by wikiti, uid 03c6fe28d45244d2acd55486e3cfee19 | CC BY 4.0 | `UNIT=7.5 CAM=22,14,100 CUTBOX="defaultMaterial.002:-0.6:0.6:-0.06:0.3:0.80:1.0"` |
+| Game Boy Advance (Indigo) | "Gameboy Advance" by rafaelfrsy, uid 5e3a8a7ba87d4a9b913ae3ac7c491883 | CC BY 4.0 | `UNIT=1 CAM=18,22,100 PYHOOK=hooks/smooth.py SMOOTHDEG=50 RECOLOR="blinn2:#262B27:0.12,lambert10:#262B27:0.12"` |
 
-Each photo is cut out (it already has alpha), then turned upright by the slope of its top edge
-(GB 16.05°, GBC 16.19°, GBA 17.09°). It's then cropped to its alpha and scaled to 720 wide:
-GB 720x1098, GBC 720x1246, GBA 720x411.
+Model fixes:
 
-The slot is on the top edge at the back. In the app, the cart is drawn behind the photo and
-seated so it sticks out of the top by the real amount: about 22 mm on DMG/GBC, 13 mm on GBA. The
-stage sizes are in `GameBoyGbaPhotoRearSlotStage`, the `GB_FRONT_*` constants.
+- **Game Boy:** the two cartridges are hidden.
+- **GBC:** the `CUTBOX` removes the cart left in the slot. The game screenshot on the screen is
+  painted over with an off-LCD colour (#343A32) in a copy of the glass texture, and the
+  emissive map is blanked.
+- **GBA:** the low-poly shell is smoothed by `hooks/smooth.py` (clear custom normals, smooth by
+  angle). The white screen is recoloured to a dark LCD.
 
-Stock hues for recolouring editions (in `ConsoleArt`) are GBC 260 and GBA 251. Each is the median
-hue of the body pixels.
+`recipes/pack.py` crops each render to its alpha and scales it to 720 wide: GB 720x1195, GBC
+720x1194, GBA 720x508.
+
+`recipes/frac.py` projects model points into the crop, giving these fractions:
+
+| Console | Slot centre (x) | Slot top (y) | Power lamp |
+|---|---|---|---|
+| GB | 0.546 | 0.012 | BATTERY lamp (0.113, 0.249) |
+| GBC | 0.54 | 0.006 | POWER (0.100, 0.183) |
+| GBA | 0.497 | 0.055 | POWER (0.800, 0.290) |
+
+In the app (`GameBoyGbaPhotoRearSlotStage`, the `GB_FRONT_*` constants), the cart is drawn
+behind the render and sticks out of the slot by the real amount: about 22 mm on DMG/GBC, 12 mm
+on GBA. Stock hues for recolouring editions are GBC 180 (teal) and GBA 226.
 
 ## Super Nintendo (US)
 
