@@ -692,6 +692,39 @@ private fun DrawScope.drawPhotoCentered(
  * cut from the photo (its underside); the closed top is drawn to match the console. Coordinates
  * are in the 720-px-wide photo's pixels, mapped onto the screen with [left], [top] and [scale].
  */
+/** Lid frames rendered from a 3D model, stacked in one sprite strip, from open (top) to shut (bottom). */
+private class RenderedLidFrames(val count: Int, val x: Float, val y: Float, val w: Float, val h: Float)
+
+// Placement of console_ps1_lid's frames in console_ps1's 720px-wide pixel space.
+private val PS1_LID_FRAMES = RenderedLidFrames(count = 7, x = 151f, y = 3f, w = 419f, h = 578f)
+
+private fun DrawScope.drawRenderedLidFrames(
+    strip: ImageBitmap,
+    left: Float,
+    top: Float,
+    scale: Float,
+    lidOpen: Float,
+    f: RenderedLidFrames,
+) {
+    val t = ((1f - lidOpen).coerceIn(0f, 1f)) * (f.count - 1)
+    val i0 = t.toInt().coerceIn(0, f.count - 1)
+    val i1 = (i0 + 1).coerceAtMost(f.count - 1)
+    val frac = t - i0
+    val fh = strip.height / f.count
+    val dst = IntOffset((left + f.x * scale).roundToInt(), (top + f.y * scale).roundToInt())
+    val dstSize = IntSize((f.w * scale).roundToInt(), (f.h * scale).roundToInt())
+    fun frame(i: Int, a: Float) = drawImage(
+        image = strip,
+        srcOffset = IntOffset(0, i * fh),
+        srcSize = IntSize(strip.width, fh),
+        dstOffset = dst,
+        dstSize = dstSize,
+        alpha = a,
+    )
+    frame(i0, 1f)
+    if (i1 != i0 && frac > 0.01f) frame(i1, frac)
+}
+
 private fun DrawScope.drawHingedPhotoLid(
     sprite: ImageBitmap,
     isPs1: Boolean,
@@ -1787,12 +1820,14 @@ private fun DiscTopLidStage(
         val body = rememberConsolePhoto(if (isPs1) R.drawable.console_ps1_body else R.drawable.console_gc_body)
         val lidSprite = rememberConsolePhoto(if (isPs1) R.drawable.console_ps1_lid else R.drawable.console_gc_lid)
         // Exact spindle coordinates verified directly on console_grid_sheet_1.png (PS1: 0.555) & sheet_2.png (GC: 0.438)
-        val consoleW = if (isPs1) 334f else 232f
-        val consoleH = if (isPs1) consoleW * (537f / 720f) else consoleW * (918f / 720f)
-        val consoleTopY = if (isPs1) 70f else 42f
-        val bayCyFrac = if (isPs1) 0.555f else 0.438f
-        val bayRxFrac = if (isPs1) 0.278f else 0.285f
-        val bayRyFrac = if (isPs1) 0.205f else 0.125f
+        // PS1: 3D render of a real SCPH-1001 (720x684), lid up; the disc ellipse is the model's own disc
+        // seat projected through the render camera. console_ps1_lid holds 7 rendered lid angles.
+        val consoleW = if (isPs1) 300f else 232f
+        val consoleH = if (isPs1) consoleW * (684f / 720f) else consoleW * (918f / 720f)
+        val consoleTopY = if (isPs1) 52f else 42f
+        val bayCyFrac = if (isPs1) 0.645f else 0.438f
+        val bayRxFrac = if (isPs1) 0.212f else 0.285f
+        val bayRyFrac = if (isPs1) 0.136f else 0.125f
         val bayCyDp = consoleTopY + consoleH * bayCyFrac
         val bayRxDp = consoleW * bayRxFrac
         val bayRyDp = consoleH * bayRyFrac
@@ -1897,7 +1932,9 @@ private fun DiscTopLidStage(
 
                 // The lid swings shut on its rear hinge: first its underside tips toward us, then it
                 // passes edge-on and its top settles over the spinning disc.
-                if (lidClosing) {
+                if (lidClosing && isPs1) {
+                    drawRenderedLidFrames(lidSprite!!, left, top, cw / 720f, frame.lidOpen, PS1_LID_FRAMES)
+                } else if (lidClosing) {
                     drawHingedPhotoLid(
                         sprite = lidSprite!!,
                         isPs1 = isPs1,
@@ -1912,7 +1949,7 @@ private fun DiscTopLidStage(
 
                 // Additive bloom strictly on the real photographed LED lens when powered on!
                 val ledPt = if (isPs1) {
-                    Offset(left + cw * 0.179f, top + ch * 0.770f)
+                    Offset(left + cw * 0.134f, top + ch * 0.851f)
                 } else {
                     Offset(left + cw * 0.50f, top + ch * 0.545f)
                 }

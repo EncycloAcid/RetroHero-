@@ -139,3 +139,22 @@ top lip in place. `ROTOBJ`/`CUTOBJ` in `sfmodel.py` do that.
 
 Bay mouth centred at 42.8% of the width, its lower edge at 60.7% of the height; power LED at
 (0.151, 0.893).
+
+### PlayStation (in the app)
+
+Model: "Playstation 1 with Crash Bandicoot Disc" by Sheyk940 on Sketchfab
+(https://sketchfab.com/3d-models/93dbf6c499d84ae2ae2c7b07aa537a11), licence CC BY 4.0.
+An original SCPH-1001 with the real disc bay (laser sled, spindle). Controller, cable, plugs and
+the disc are hidden (`recipes/ps1_hide.txt`); the lid parts (`recipes/ps1_lid.txt`) are swung on
+the rear hinge with `ROTOBJ` (`recipes/ps1_rot.sh <deg>`).
+
+`recipes/ps1_layers.sh` renders, all through one locked camera (`CAMSAVE`/`CAMLOAD`):
+the console with the lid up, the body with no lid, and the lid alone at -78..0 degrees
+(`ONLY=` makes everything else a holdout, so the body still hides the hinge). Every layer is
+cropped to (180,27)-(1260,1053), scaled to 720x684 and colour-corrected to the real PS1 grey
+(RGB x 0.885/0.868/0.868, measured against Evan-Amos's PSX-Console-wController photo):
+console_ps1 (lid up), console_ps1_body, console_ps1_lid (7 lid frames stacked, placed at
+(151,3) 419x578), console_ps1_closed (body + shut lid, for previews).
+
+The disc ellipse comes from projecting the model's own disc seat: centre (0.50, 0.645), radii
+0.212 x 0.136 of the image.

@@ -8,7 +8,7 @@ bpy.ops.import_scene.gltf(filepath=os.environ['GLTF'])
 ms = [o for o in sc.objects if o.type == 'MESH']
 for pat in filter(None, os.environ.get('HIDE', '').split(',')):
     for o in ms:
-        if pat in o.name: o.hide_render = True
+        if (o.name == pat[1:]) if pat.startswith('=') else (pat in o.name): o.hide_render = True   # '=name' matches exactly
 ms = [o for o in ms if not o.hide_render]
 # RECOLOR=mat:hex[:rough],... replaces a material's base colour (texture unlinked)
 for spec in filter(None, os.environ.get('RECOLOR', '').split(',')):
@@ -31,13 +31,22 @@ def _bake(o):
     o.data = o.data.copy(); o.data.transform(o.matrix_world)
     o.parent = None; o.matrix_world = Matrix.Identity(4); o['_baked'] = 1
 def _find(name):
-    return [o for o in sc.objects if o.type == 'MESH' and name == o.name.split('_')[0] + '_' + o.name.split('_')[1]] or [o for o in sc.objects if o.type == 'MESH' and o.name.startswith(name)]
+    ms_ = [o for o in sc.objects if o.type == 'MESH']
+    return [o for o in ms_ if o.name == name] or [o for o in ms_ if o.name.startswith(name + '_') or o.name.startswith(name + '.')] or [o for o in ms_ if o.name.startswith(name)]
 for spec in filter(None, os.environ.get('CUTOBJ', '').split(',')):
     n, ax, op, val = spec.split(':'); i = 'xyz'.index(ax); val = float(val)
     for o in _find(n):
         _bake(o); bm = bmesh.new(); bm.from_mesh(o.data)
         dead = [v for v in bm.verts if (v.co[i] > val if op == 'gt' else v.co[i] < val)]
         bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(o.data); bm.free()
+# CUTBOX=name:x0:x1:y0:y1:z0:z1,...  deletes a mesh's faces whose centres fall inside the box (import coords).
+for spec in filter(None, os.environ.get('CUTBOX', '').split(',')):
+    q = spec.split(':'); n = q[0]; b = list(map(float, q[1:7]))
+    for o in _find(n):
+        _bake(o); bm = bmesh.new(); bm.from_mesh(o.data)
+        dead = [f for f in bm.faces if all(b[2*i] <= f.calc_center_median()[i] <= b[2*i+1] for i in range(3))]
+        print('CUTBOX', o.name, len(dead))
+        bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(o.data); bm.free()
 for spec in filter(None, os.environ.get('ROTOBJ', '').split(',')):
     q = spec.split(':'); n, px, py, pz, ax, deg = q[:6]; P = Vector((float(px), float(py), float(pz)))
     M = Matrix.Translation(P) @ Matrix.Rotation(math.radians(float(deg)), 4, ax.upper()) @ Matrix.Translation(-P)
@@ -49,6 +58,12 @@ for spec in filter(None, os.environ.get('ROTOBJ', '').split(',')):
                 v.co = M @ v.co
         o.data.update()
 bpy.context.view_layer.update()
+# ONLY=a b c (or @file): every other visible mesh becomes a holdout (cuts alpha), for layer sprites.
+_only = os.environ.get('ONLY', '')
+if _only:
+    names = set((open(_only[1:]).read() if _only.startswith('@') else _only).split())
+    for o in sc.objects:
+        if o.type == 'MESH' and not o.hide_render and o.name not in names: o.is_holdout = True
 root = bpy.data.objects.new('root', None); sc.collection.objects.link(root)
 tops = [o for o in sc.objects if o.parent is None and o is not root]
 for o in tops: o.parent = root
@@ -69,5 +84,14 @@ print('ROOT', tuple(root.location), tuple(root.scale))
 bpy.context.view_layer.update()
 _TARGET = tuple(float(v) for v in os.environ.get('TARGET', '0,0,3').split(','))
 studio(sc, target=_TARGET, cam_dist=80, cam_elev=30, cam_az=25, lens=80, samples=int(os.environ.get('S', '32')))
-if os.environ.get('FIT'): fit_camera(sc, _TARGET, os.environ['FIT'], lens=float(os.environ.get('LENS', '80')))
+import json as _json
+if os.environ.get('CAMLOAD'):   # reuse a locked camera so layer renders line up exactly
+    _c = _json.load(open(os.environ['CAMLOAD'])); cam = sc.camera
+    cam.location = _c['loc']; cam.rotation_euler = _c['rot']; cam.data.lens = _c['lens']
+    cam.data.shift_x, cam.data.shift_y = _c['shift']
+    sc.render.resolution_x, sc.render.resolution_y = int(os.environ.get('RX', '1440')), int(os.environ.get('RY', '1080'))
+elif os.environ.get('FIT'): fit_camera(sc, _TARGET, os.environ['FIT'], lens=float(os.environ.get('LENS', '80')))
+if os.environ.get('CAMSAVE'):
+    cam = sc.camera
+    _json.dump({'loc': list(cam.location), 'rot': list(cam.rotation_euler), 'lens': cam.data.lens, 'shift': [cam.data.shift_x, cam.data.shift_y]}, open(os.environ['CAMSAVE'], 'w'))
 render(sc, os.path.abspath(os.environ.get('OUT', 'sf.png')))
