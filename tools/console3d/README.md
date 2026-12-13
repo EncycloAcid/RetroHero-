@@ -178,3 +178,19 @@ stage sizes are in `GameBoyGbaPhotoRearSlotStage`, the `GB_FRONT_*` constants.
 
 Stock hues for recolouring editions (in `ConsoleArt`) are GBC 260 and GBA 251. Each is the median
 hue of the body pixels.
+
+## Super Nintendo (US)
+
+- **Model:** "Super Nintendo Game Console" by Laserdesign on Sketchfab
+  (uid 1a6e9379d2de450c84523846668ef082). It's a laser scan of a real console with a baked
+  colour texture.
+- **Licence:** CC BY-NC 4.0, so non-commercial use only.
+
+    GLTF=snes2/scene.gltf UNIT=0.05 LENS=30 NOFLOOR=1 TARGET=0,0,1.5 S=64 RX=1440 RY=920 \
+    CAM=0,38,70 FIT=<zero mask 920x1440> OUT=snes.png python sfmodel.py
+
+The render is cropped to (212,17)-(1227,902) and scaled to 720x628.
+
+- **Slot:** the flaps meet at y 0.24, the front edge of the opening is at 0.275, and it's
+  centred. The cart's lip clip uses 0.275.
+- **Power LED:** (0.099, 0.878).

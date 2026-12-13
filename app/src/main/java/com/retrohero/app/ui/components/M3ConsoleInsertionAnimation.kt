@@ -1463,26 +1463,27 @@ private fun HomeConsolePhotoTopSlotStage(
 
     val consoleW = when {
         drawnLayout != null -> if (drawnLayout.heightPx > 560) 240f else 322f
-        id == "snes" -> 332f
+        id == "snes" -> 280f
         id == "n64" -> 332f
         else -> 322f
     }
     val consoleH = when {
         drawnLayout != null -> consoleW * (drawnLayout.heightPx / 720f)
-        id == "snes" -> consoleW * (453f / 720f)
+        // SNES (US), 3D laser scan of a real console (720x628); flaps meet at 24%, slot front edge ~27.5%.
+        id == "snes" -> consoleW * (628f / 720f)
         id == "n64" -> consoleW * (438f / 720f)
         // Genesis Model 2, 3D render (720x483); slot centred, near lip at 28.8%.
         else -> consoleW * (483f / 720f)
     }
     val consoleTopY = when {
         drawnLayout != null -> (340f - consoleH).coerceAtLeast(20f)
-        id == "snes" -> 134f
+        id == "snes" -> 100f
         id == "n64" -> 138f
         else -> 114f
     }
     val slotCxFrac = drawnLayout?.slotCx ?: 0.50f
     val slotLipFrac = drawnLayout?.slotLip ?: when (id) {
-        "snes" -> 0.265f
+        "snes" -> 0.275f
         "n64" -> 0.255f
         else -> 0.288f
     }
@@ -1491,12 +1492,12 @@ private fun HomeConsolePhotoTopSlotStage(
 
     val cartScale = consoleW / 322f
     val cartW = drawnLayout?.cartW?.times(cartScale) ?: when (id) {
-        "snes" -> 200f
+        "snes" -> 270f
         "n64" -> 164f
         else -> 246f
     }
     val cartH = drawnLayout?.cartH?.times(cartScale) ?: when (id) {
-        "snes" -> 166f
+        "snes" -> 224f
         "n64" -> 148f
         else -> 221f
     }
@@ -1506,7 +1507,7 @@ private fun HomeConsolePhotoTopSlotStage(
 
     val (ledXFrac, ledYFrac) = when {
         drawnLayout != null -> drawnLayout.ledX to drawnLayout.ledY
-        id == "snes" -> 0.175f to 0.425f
+        id == "snes" -> 0.099f to 0.878f
         id == "n64" -> 0.500f to 0.780f
         // The Model 2's red LED sits in the vent between POWER and RESET.
         else -> 0.500f to 0.690f
