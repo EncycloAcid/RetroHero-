@@ -248,3 +248,17 @@ The render is cropped to (34,98)-(1406,703) and scaled to 720x317.
 - **Flap:** x 0.714–0.808, centre 0.761.
 - **Card lip:** 0.123, at the front edge of the top.
 - **Screen glow rect:** (0.220, 0.233, 0.564, 0.637).
+
+## PSP-1000 (front photo)
+
+`console_psp.webp` is Evan-Amos's photo `File:Psp-1000.jpg`, which is public domain, from
+Wikimedia Commons.
+
+- **Cut-out:** flood-filled from the white border (min RGB ≥ 244), eroded by 1 px, then feathered
+  0.9 px.
+- **Upright:** rotated by 0.85 × the 12.3° top-edge slope.
+- **Size:** cropped to its alpha and scaled to 720x325.
+
+None of the PSP models has an openable UMD door, and a closed back reads as a black slab. So the
+stage shows the front: the UMD drops in behind the console, which is where the back door is. The
+green POWER lamp is at (0.931, 0.649). The old body and door layers are gone.

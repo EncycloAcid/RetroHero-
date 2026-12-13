@@ -33,7 +33,7 @@ internal fun consolePhotoRes(console: String): Int? = when (console) {
     "switch" -> R.drawable.console_switch
     "genesis" -> R.drawable.console_genesis
     "psx" -> R.drawable.console_ps1_closed
-    "psp" -> R.drawable.console_psp_body
+    "psp" -> R.drawable.console_psp
     "gc" -> R.drawable.console_gc_body
     "ps2" -> R.drawable.console_ps2
     "saturn" -> R.drawable.console_saturn

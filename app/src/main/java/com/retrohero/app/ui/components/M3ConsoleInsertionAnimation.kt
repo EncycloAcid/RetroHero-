@@ -2025,100 +2025,64 @@ private fun PspPhotoRearUmdStage(
     frame: ConsoleInsertionFrame,
     modifier: Modifier = Modifier,
 ) {
+    // Real front photo of a PSP-1000 (Evan-Amos, public domain), straightened (720x325). The UMD
+    // door is on the back, so from the front the disc drops in behind the console and is hidden
+    // once it's loaded; the green POWER lamp then lights.
     val photo = rememberConsolePhoto(R.drawable.console_psp)
-    // The PSP with its UMD door removed, plus the door alone, so the door can swing shut on its hinge.
-    val pspBody = rememberConsolePhoto(R.drawable.console_psp_body)
-    val pspDoor = rememberConsolePhoto(R.drawable.console_psp_door)
 
-    // Exact measurements from console_grid_sheet_1.png (720x426)
-    val consoleW = 340f
-    val consoleH = consoleW * (426f / 720f) // 201.2dp
-    val consoleTopY = 122f
-    val bayCyDp = consoleTopY + consoleH * 0.385f // 199.5dp (dead center of brushed stainless-steel UMD spindle!)
-    val doorTopFrac = 0.555f
-    val doorTopY = consoleTopY + consoleH * doorTopFrac // 233.7dp (top rim of the real open chrome-ring door!)
-
-    val umdSizeDp = 128f
-    val startY = 12f
-    val endY = bayCyDp - umdSizeDp * 0.48f + 6f
+    val consoleW = 330f
+    val consoleH = consoleW * (325f / 720f)
+    val consoleTopY = 172f
+    val umdBox = PSP_UMD_BOX
+    val umdTopInset = umdBox * (1f - PSP_UMD_FILL) * 0.5f
+    val startY = 6f
+    val endY = consoleTopY + 10f - umdTopInset
     val yDp = startY + (endY - startY) * frame.insertDepth
-    val umdAlpha = if (frame.lidOpen < 0.38f) (frame.lidOpen / 0.38f).coerceIn(0f, 1f) else 1f
+    val clipH = consoleTopY + consoleH * 0.6f
 
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
-        // Layer 1: Full real photorealistic Sony PSP-1000 back showing stainless-steel internal UMD drive!
         Canvas(Modifier.fillMaxSize()) {
-            val left = (size.width - consoleW.dp.toPx()) * 0.5f
             val top = consoleTopY.dp.toPx()
             val cw = consoleW.dp.toPx()
             val ch = consoleH.dp.toPx()
-            drawConsoleShadow(size.width * 0.5f, top + ch + 4.dp.toPx(), cw * 0.96f, 26.dp.toPx())
-            val shown = if (frame.lidOpen < 0.999f && pspBody != null && pspDoor != null) pspBody else photo
-            if (shown != null) {
-                drawPhotoCentered(shown, left, top, cw, ch)
-            } else {
-                drawPspConsoleBack(frame)
-            }
+            drawConsoleShadow(size.width * 0.5f, top + ch + 2.dp.toPx(), cw * 0.94f, 22.dp.toPx())
+            if (photo == null) drawPspConsoleBack(frame)
         }
 
-        // Layer 2: Real 3D UMD sliding straight DOWN into the brushed stainless-steel basket BEHIND the open chrome door!
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height((doorTopY + if (frame.lidOpen < 0.999f) 0f else 30f).dp)
+                .height(clipH.dp)
                 .clipToBounds(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Box(
+            Physical3dStageCanvas(
+                subject = PhysicalViewerSubject.GAME_MEDIA,
+                spec = spec,
+                textures = textures,
+                boxAspect = 1.0f,
+                yawDeg = frame.mediaYawDeg,
+                pitchDeg = frame.mediaPitchDeg,
+                floorShadow = false,
                 modifier = Modifier
-                    .size(umdSizeDp.dp)
                     .offset(y = yDp.dp)
-                    .graphicsLayer { alpha = umdAlpha },
-                contentAlignment = Alignment.Center,
-            ) {
-                Physical3dStageCanvas(
-                    subject = PhysicalViewerSubject.GAME_MEDIA,
-                    spec = spec,
-                    textures = textures,
-                    boxAspect = 1.0f,
-                    yawDeg = frame.mediaYawDeg,
-                    pitchDeg = frame.mediaPitchDeg,
-                    floorShadow = false,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+                    .size(umdBox.dp),
+            )
         }
 
-        // Layer 3: THE REAL PHOTOGRAPHED `SONY PSP` CHROME-RING DOOR sliced straight from console_psp.webp!
-        // While open, it masks the bottom of the sliding UMD; when closing, it smoothly lifts & snaps flush over the bay!
         Canvas(Modifier.fillMaxSize()) {
             val left = (size.width - consoleW.dp.toPx()) * 0.5f
             val top = consoleTopY.dp.toPx()
             val cw = consoleW.dp.toPx()
             val ch = consoleH.dp.toPx()
             if (photo != null) {
-                val scale = cw / 720f
-                val hinge = 229f
-                if (pspDoor != null) {
-                    // Hinged along its bottom edge: hangs open below the hinge, swings up edge-on,
-                    // then closes flat over the UMD bay above it.
-                    val ext = hingedExtent(frame.lidOpen, closedExtent = 191f, openExtent = pspDoor.height.toFloat())
-                    val h = kotlin.math.abs(ext)
-                    val full = if (ext > 0f) 191f else pspDoor.height.toFloat()
-                    val shade = ((1f - h / full) * 0.6f).coerceIn(0f, 0.6f)
-                    val dstTop = if (ext > 0f) hinge - h else hinge
-                    drawImage(
-                        image = pspDoor,
-                        dstOffset = IntOffset((left + 200f * scale).roundToInt(), (top + dstTop * scale).roundToInt()),
-                        dstSize = IntSize((pspDoor.width * scale).roundToInt(), (h * scale).roundToInt().coerceAtLeast(1)),
-                        colorFilter = if (shade > 0.01f) ColorFilter.tint(Color.Black.copy(alpha = shade), BlendMode.SrcAtop) else null,
-                    )
-                }
+                drawPhotoCentered(photo, left, top, cw, ch)
                 drawPhotoLedBloom(
-                    center = Offset(left + cw * 0.91f, top + ch * 0.52f),
+                    center = Offset(left + cw * 0.931f, top + ch * 0.649f),
                     color = Color(0xFF34EB6E),
                     glow = frame.ledGlow,
-                    radiusPx = 3.5.dp.toPx(),
-                    haloPx = 18.dp.toPx(),
+                    radiusPx = 2.6.dp.toPx(),
+                    haloPx = 14.dp.toPx(),
                 )
             } else {
                 drawPspConsoleFront(frame)
@@ -2126,6 +2090,10 @@ private fun PspPhotoRearUmdStage(
         }
     }
 }
+
+// PSP stage: the UMD's square box (dp) and the share of it the disc fills.
+private const val PSP_UMD_BOX = 172f
+private const val PSP_UMD_FILL = 0.66f
 
 // =================================================================================================
 // 8. PlayStation 2: Motorized Front Disc Tray extending out & retracting straight into the Monolith!
