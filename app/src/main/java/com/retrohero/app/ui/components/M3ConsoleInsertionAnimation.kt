@@ -687,16 +687,14 @@ private fun DrawScope.drawPhotoCentered(
     )
 }
 
-/**
- * Draws a photographed console's top-loading lid partway through closing. [sprite] is the open lid
- * cut from the photo (its underside); the closed top is drawn to match the console. Coordinates
- * are in the 720-px-wide photo's pixels, mapped onto the screen with [left], [top] and [scale].
- */
 /** Lid frames rendered from a 3D model, stacked in one sprite strip, from open (top) to shut (bottom). */
 private class RenderedLidFrames(val count: Int, val x: Float, val y: Float, val w: Float, val h: Float)
 
 // Placement of console_ps1_lid's frames in console_ps1's 720px-wide pixel space.
 private val PS1_LID_FRAMES = RenderedLidFrames(count = 7, x = 151f, y = 3f, w = 419f, h = 578f)
+
+// console_gc_lid's frames (-100..0 degrees) in console_gc's 720px-wide pixel space.
+private val GC_LID_FRAMES = RenderedLidFrames(count = 7, x = 77f, y = 6f, w = 566f, h = 972f)
 
 private fun DrawScope.drawRenderedLidFrames(
     strip: ImageBitmap,
@@ -723,88 +721,6 @@ private fun DrawScope.drawRenderedLidFrames(
     )
     frame(i0, 1f)
     if (i1 != i0 && frac > 0.01f) frame(i1, frac)
-}
-
-private fun DrawScope.drawHingedPhotoLid(
-    sprite: ImageBitmap,
-    isPs1: Boolean,
-    left: Float,
-    top: Float,
-    scale: Float,
-    lidOpen: Float,
-    tone: ShellTone = ShellTone.None,
-    shell: Color? = null,
-) {
-    fun x(px: Float) = left + px * scale
-    // The GameCube's purple is a colour, not a grey, so its lid takes shades of the shell directly.
-    fun gc(stock: Long, f: Float): Color = shell?.let {
-        Color((it.red * f).coerceIn(0f, 1f), (it.green * f).coerceIn(0f, 1f), (it.blue * f).coerceIn(0f, 1f), if (tone.translucent) 0.88f else 1f)
-    } ?: Color(stock)
-    fun y(px: Float) = top + px * scale
-    // Photo-pixel geometry of each lid (measured on console_ps1 / console_gc).
-    val spriteX = if (isPs1) 170f else 96f
-    val hinge = if (isPs1) 202f else 262f
-    val openH = sprite.height.toFloat()
-    val closedExtent = if (isPs1) 212f else 190f
-    val overHinge = if (isPs1) 16f else 50f
-    val ext = hingedExtent(lidOpen, closedExtent, openH)
-    if (ext < 0f) {
-        val h = -ext
-        val shade = ((1f - h / openH) * 0.6f).coerceIn(0f, 0.6f)
-        drawImage(
-            image = sprite,
-            dstOffset = IntOffset(x(spriteX).roundToInt(), y(hinge - h).roundToInt()),
-            dstSize = IntSize((sprite.width * scale).roundToInt(), (h * scale).roundToInt().coerceAtLeast(1)),
-            colorFilter = ColorFilter.tint(Color.Black.copy(alpha = shade), BlendMode.SrcAtop),
-        )
-        return
-    }
-    val c = (ext / closedExtent).coerceIn(0f, 1f)
-    val lidTop = y(hinge - overHinge * c)
-    val lidBottom = y(hinge + ext)
-    val lidH = (lidBottom - lidTop).coerceAtLeast(1f)
-    if (isPs1) {
-        val l = x(152f)
-        val w = 408f * scale
-        drawOval(tone(Color(0xFF6E7076)), Offset(l, lidTop + 6f * scale * c), Size(w, lidH))
-        drawOval(
-            brush = Brush.verticalGradient(0f to tone(Color(0xFFB9BBC0)), 0.6f to tone(Color(0xFFA3A5AB)), 1f to tone(Color(0xFF8F9197)), startY = lidTop, endY = lidBottom),
-            topLeft = Offset(l, lidTop),
-            size = Size(w, lidH),
-        )
-        if (c > 0.4f) {
-            val a = ((c - 0.4f) / 0.6f).coerceIn(0f, 1f)
-            val inset = 0.13f
-            drawOval(
-                tone(Color(0xFF7D7F85)).copy(alpha = 0.7f * a),
-                Offset(l + w * inset, lidTop + lidH * inset),
-                Size(w * (1 - 2 * inset), lidH * (1 - 2 * inset)),
-                style = Stroke(1.4.dp.toPx()),
-            )
-            drawOval(Color.White.copy(alpha = 0.35f * a), Offset(l, lidTop), Size(w, lidH), style = Stroke(1.2.dp.toPx()))
-        }
-    } else {
-        val l = x(100f)
-        val w = 516f * scale
-        val r = CornerRadius(26f * scale, 26f * scale * (lidH / (240f * scale)).coerceIn(0.2f, 1f))
-        drawRoundRect(gc(0xFF2E2766, 0.45f), Offset(l, lidTop + 8f * scale * c), Size(w, lidH), r)
-        drawRoundRect(
-            brush = Brush.verticalGradient(0f to gc(0xFF6A5EBE, 1.18f), 0.5f to gc(0xFF5348A3, 0.95f), 1f to gc(0xFF41378A, 0.78f), startY = lidTop, endY = lidBottom),
-            topLeft = Offset(l, lidTop),
-            size = Size(w, lidH),
-            cornerRadius = r,
-        )
-        if (c > 0.4f) {
-            val a = ((c - 0.4f) / 0.6f).coerceIn(0f, 1f)
-            // The round grip recess in the middle of the GameCube lid.
-            val gw = 170f * scale
-            val gh = lidH * 0.42f
-            val grip = Offset(l + w / 2f, lidTop + lidH * 0.5f)
-            drawOval(gc(0xFF3A3080, 0.68f).copy(alpha = 0.85f * a), Offset(grip.x - gw / 2f, grip.y - gh / 2f), Size(gw, gh))
-            drawOval(Color.White.copy(alpha = 0.22f * a), Offset(grip.x - gw / 2f, grip.y - gh / 2f), Size(gw, gh), style = Stroke(1.2.dp.toPx()))
-            drawRoundRect(Color.White.copy(alpha = 0.18f * a), Offset(l, lidTop), Size(w, lidH), r, style = Stroke(1.2.dp.toPx()))
-        }
-    }
 }
 
 /** Additive glowing LED bloom for real photographed consoles (never draws a fake black dot when off). */
@@ -1785,15 +1701,15 @@ private fun DiscTopLidStage(
         // The same console with its lid taken off, plus the lid on its own, so the lid can swing shut.
         val body = rememberConsolePhoto(if (isPs1) R.drawable.console_ps1_body else R.drawable.console_gc_body)
         val lidSprite = rememberConsolePhoto(if (isPs1) R.drawable.console_ps1_lid else R.drawable.console_gc_lid)
-        // Exact spindle coordinates verified directly on console_grid_sheet_1.png (PS1: 0.555) & sheet_2.png (GC: 0.438)
-        // PS1: 3D render of a real SCPH-1001 (720x684), lid up; the disc ellipse is the model's own disc
-        // seat projected through the render camera. console_ps1_lid holds 7 rendered lid angles.
-        val consoleW = if (isPs1) 300f else 232f
-        val consoleH = if (isPs1) consoleW * (684f / 720f) else consoleW * (918f / 720f)
-        val consoleTopY = if (isPs1) 52f else 42f
-        val bayCyFrac = if (isPs1) 0.645f else 0.438f
-        val bayRxFrac = if (isPs1) 0.212f else 0.285f
-        val bayRyFrac = if (isPs1) 0.136f else 0.125f
+        // 3D renders of a real SCPH-1001 (720x684) and DOL-001 (720x1408), lid up. Each disc ellipse is
+        // the model's own disc seat projected through the render camera; the _lid strips hold 7
+        // rendered lid angles. The GameCube is drawn at its true size next to the PS1 (150 vs 260 mm).
+        val consoleW = if (isPs1) 300f else 180f
+        val consoleH = if (isPs1) consoleW * (684f / 720f) else consoleW * (1408f / 720f)
+        val consoleTopY = if (isPs1) 52f else 6f
+        val bayCyFrac = if (isPs1) 0.645f else 0.625f
+        val bayRxFrac = if (isPs1) 0.212f else 0.276f
+        val bayRyFrac = if (isPs1) 0.136f else 0.090f
         val bayCyDp = consoleTopY + consoleH * bayCyFrac
         val bayRxDp = consoleW * bayRxFrac
         val bayRyDp = consoleH * bayRyFrac
@@ -1808,7 +1724,6 @@ private fun DiscTopLidStage(
         // The lid is solid now and covers the disc itself, so the disc never fades.
         val discAlpha = 1f
         val lidClosing = frame.lidOpen < 0.999f && body != null && lidSprite != null
-        val lidShell = LocalConsoleEdition.current?.shell?.let { Color(it.toInt()) }
 
         Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.fillMaxSize()) {
@@ -1898,26 +1813,15 @@ private fun DiscTopLidStage(
 
                 // The lid swings shut on its rear hinge: first its underside tips toward us, then it
                 // passes edge-on and its top settles over the spinning disc.
-                if (lidClosing && isPs1) {
-                    drawRenderedLidFrames(lidSprite!!, left, top, cw / 720f, frame.lidOpen, PS1_LID_FRAMES)
-                } else if (lidClosing) {
-                    drawHingedPhotoLid(
-                        sprite = lidSprite!!,
-                        isPs1 = isPs1,
-                        left = left,
-                        top = top,
-                        scale = cw / 720f,
-                        lidOpen = frame.lidOpen,
-                        tone = hwSpec.tone,
-                        shell = lidShell,
-                    )
+                if (lidClosing) {
+                    drawRenderedLidFrames(lidSprite!!, left, top, cw / 720f, frame.lidOpen, if (isPs1) PS1_LID_FRAMES else GC_LID_FRAMES)
                 }
 
                 // Additive bloom strictly on the real photographed LED lens when powered on!
                 val ledPt = if (isPs1) {
                     Offset(left + cw * 0.134f, top + ch * 0.851f)
                 } else {
-                    Offset(left + cw * 0.50f, top + ch * 0.545f)
+                    Offset(left + cw * 0.139f, top + ch * 0.507f)   // amber lamp beside POWER
                 }
                 drawPhotoLedBloom(ledPt, hwSpec.ledColor, frame.ledGlow, 4.dp.toPx(), 22.dp.toPx())
             }

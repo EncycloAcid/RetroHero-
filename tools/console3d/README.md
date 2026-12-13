@@ -277,3 +277,47 @@ the front, and the card drops in behind the upper screen. The power LEDs are at:
 
 - 3DS: (0.578, 0.937), on the front edge under POWER.
 - DS Lite: (0.829, 0.580), at the hinge's right end.
+
+## GameCube (DOL-001)
+
+- **Model:** "Gamecube With Controller" by ZodaSG on Sketchfab
+  (uid adfb4f6ce4ca4b97a7ef9c96fd10632d), licence CC BY 4.0.
+- **Setup:** copy `recipes/gc_env.sh` and `recipes/gc_layers.sh` into `work/`, and
+  `hooks/fix_ior.py` and `hooks/gc_lid.py` into `hooks/`. `work/m_1200x1500.npy` is
+  `np.zeros((1500, 1200))`.
+
+The model's lid is welded to the top shell, so it's cut free first:
+
+- `SPLITBOX ...:cut` slices the shell along the lid's outline (`bisect_plane` on all six faces
+  of the box) before moving the lid's faces into `gc_lid` and its front tab into `gc_lid2`.
+  Without the slice, big triangles spanning the seam either went missing or left shards.
+- The controller and the orange strip lamp are hidden. `Inside_Purple`'s cover is cut away.
+- A disc recess, spindle, lens and floor are added with `ADDCYL`/`ADDBOX` (the model has no
+  drive). The recess is 0.47 units in radius, about 82 mm across, the size of a GameCube disc.
+- An indigo plate (`addbox2`) closes the lid's hollow underside. `hooks/gc_lid.py` swings it
+  with the lid, since `ROTOBJ` only reaches imported meshes.
+- `hooks/fix_ior.py` resets the model's IOR of 1000, which had turned the plastic into a tinted
+  mirror.
+- The shell is `#4A2292` at roughness 0.55. The top renders (96, 89, 160) against (101, 90, 168)
+  measured on Evan-Amos's GameCube-Console-Set photo.
+
+New `sfmodel.py` options used here:
+
+- `SPLITBOX=name:x0:x1:y0:y1:z0:z1:newname[:cut]`, `ADDCYL=x:y:z0:z1:r:#hex[:rough]`.
+- `HIDEPOST=a,b` hides parts made after import (split parts, added boxes) by exact name.
+- `ONLY=` now runs after those parts exist, so added boxes become holdouts too.
+- `CAMSAVE` also saves the model's placement, and `CAMLOAD` restores it. A swung lid changes
+  the bounding box, which used to nudge the framing between layers.
+
+`recipes/gc_layers.sh` renders the lid open at -100 degrees, the body without the lid, the
+closed console, and the lid alone at -100..0 in 7 steps. `recipes/gc_pack.py` crops all of them
+to (236,38)-(964,1462) and scales them to 720x1408. That gives:
+
+- `console_gc`: lid open.
+- `console_gc_body`: no lid.
+- `console_gc_closed`: for previews.
+- `console_gc_lid`: 7 frames of 566x972, placed at (77,6).
+
+`recipes/gcproj.py` projects the recess through the saved camera. The bay is centred at
+(0.50, 0.625), radii 0.276 of the width and 0.090 of the height. The real power lamp is amber,
+beside POWER on the top: (0.139, 0.507). The stock hue for editions is 246.

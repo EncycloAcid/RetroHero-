@@ -39,6 +39,25 @@ for spec in filter(None, os.environ.get('CUTOBJ', '').split(',')):
         _bake(o); bm = bmesh.new(); bm.from_mesh(o.data)
         dead = [v for v in bm.verts if (v.co[i] > val if op == 'gt' else v.co[i] < val)]
         bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(o.data); bm.free()
+# SPLITBOX=name:x0:x1:y0:y1:z0:z1:newname[:cut],... moves a mesh's faces whose centres fall inside the box into a new object.
+for spec in filter(None, os.environ.get('SPLITBOX', '').split(',')):
+    q = spec.split(':'); n = q[0]; b = list(map(float, q[1:7])); new = q[7]
+    for o in _find(n)[:1]:
+        _bake(o)
+        c = o.copy(); c.data = o.data.copy(); c.name = new; c.data.name = new; sc.collection.objects.link(c)
+        inside = lambda f: all(b[2*i] <= f.calc_center_median()[i] <= b[2*i+1] for i in range(3))
+        if len(q) > 8 and q[8] == 'cut':   # first slice the mesh along the box's faces, so no face straddles the edge
+            bm = bmesh.new(); bm.from_mesh(o.data)
+            for i in range(3):
+                for val in (b[2*i], b[2*i+1]):
+                    no = [0, 0, 0]; no[i] = 1; co = [0, 0, 0]; co[i] = val
+                    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
+            bm.to_mesh(o.data); bm.free(); c.data = o.data.copy(); c.data.name = new
+        for ob, keep_inside in ((o, False), (c, True)):
+            bm = bmesh.new(); bm.from_mesh(ob.data)
+            dead = [f for f in bm.faces if inside(f) != keep_inside]
+            bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(ob.data); bm.free()
+        print('SPLITBOX', o.name, '->', new, len(c.data.polygons))
 # CUTBOX=name:x0:x1:y0:y1:z0:z1,...  deletes a mesh's faces whose centres fall inside the box (import coords).
 for spec in filter(None, os.environ.get('CUTBOX', '').split(',')):
     q = spec.split(':'); n = q[0]; b = list(map(float, q[1:7]))
@@ -58,12 +77,6 @@ for spec in filter(None, os.environ.get('ROTOBJ', '').split(',')):
                 v.co = M @ v.co
         o.data.update()
 bpy.context.view_layer.update()
-# ONLY=a b c (or @file): every other visible mesh becomes a holdout (cuts alpha), for layer sprites.
-_only = os.environ.get('ONLY', '')
-if _only:
-    names = set((open(_only[1:]).read() if _only.startswith('@') else _only).split())
-    for o in sc.objects:
-        if o.type == 'MESH' and not o.hide_render and o.name not in names: o.is_holdout = True
 root = bpy.data.objects.new('root', None); sc.collection.objects.link(root)
 tops = [o for o in sc.objects if o.parent is None and o is not root]
 for o in tops: o.parent = root
@@ -71,6 +84,12 @@ for i, spec in enumerate(filter(None, os.environ.get('ADDBOX', '').split(','))):
     v = spec.split(':'); x0, x1, y0, y1, z0, z1 = map(float, v[:6])
     o = box(f'addbox{i}', (x1 - x0, y1 - y0, z1 - z0), ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mat(f'addm{i}', srgb(v[6]), 0.7), bevel=0)
     o.parent = root
+# ADDCYL=x:y:z0:z1:r:hex[:rough],... upright cylinder in import coords.
+for i, spec in enumerate(filter(None, os.environ.get('ADDCYL', '').split(','))):
+    v = spec.split(':'); cx, cy, z0, z1, r = map(float, v[:5])
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=r, depth=z1 - z0, location=(cx, cy, (z0 + z1) / 2))
+    o = bpy.context.active_object; o.name = f'addcyl{i}'
+    o.data.materials.append(mat(f'addc{i}', srgb(v[5]), float(v[6]) if len(v) > 6 else 0.5)); o.parent = root
 # DECAL=png|x,y,z;x,y,z;x,y,z;x,y,z[|rough[|push]]#... : textured quad through TL,TR,BR,BL (import coords).
 for i, spec in enumerate(filter(None, os.environ.get('DECAL', '').split('#'))):
     v = spec.split('|'); cs = [tuple(map(float, c.split(','))) for c in v[1].split(';')]
@@ -88,6 +107,15 @@ root.location = (-(mn.x + mx.x) / 2 * k * s[0], -(mn.y + mx.y) / 2 * k * s[1], -
 print('ROOT', tuple(root.location), tuple(root.scale))
 bpy.context.view_layer.update()
 if os.environ.get('PYHOOK'): exec(open(os.environ['PYHOOK']).read())   # model-specific shader tweaks (sees root, ms)
+# HIDEPOST=a,b: hide objects made after import (SPLITBOX parts, addboxN, addcylN) by exact name.
+for _n in filter(None, os.environ.get('HIDEPOST', '').split(',')):
+    if _n in bpy.data.objects: bpy.data.objects[_n].hide_render = True
+# ONLY=a b c (or @file): every other visible mesh becomes a holdout (cuts alpha), for layer sprites.
+_only = os.environ.get('ONLY', '')
+if _only:
+    names = set((open(_only[1:]).read() if _only.startswith('@') else _only).split())
+    for o in sc.objects:
+        if o.type == 'MESH' and o.name != 'root' and not o.hide_render and o.name not in names: o.is_holdout = True
 bpy.context.view_layer.update()
 _TARGET = tuple(float(v) for v in os.environ.get('TARGET', '0,0,3').split(','))
 studio(sc, target=_TARGET, cam_dist=80, cam_elev=30, cam_az=25, lens=80, samples=int(os.environ.get('S', '32')))
@@ -96,9 +124,11 @@ if os.environ.get('CAMLOAD'):   # reuse a locked camera so layer renders line up
     _c = _json.load(open(os.environ['CAMLOAD'])); cam = sc.camera
     cam.location = _c['loc']; cam.rotation_euler = _c['rot']; cam.data.lens = _c['lens']
     cam.data.shift_x, cam.data.shift_y = _c['shift']
+    if 'root' in _c:   # same model placement too, so a moved part can't shift the framing
+        root.location = _c['root'][0]; root.scale = _c['root'][1]; bpy.context.view_layer.update()
     sc.render.resolution_x, sc.render.resolution_y = int(os.environ.get('RX', '1440')), int(os.environ.get('RY', '1080'))
 elif os.environ.get('FIT'): fit_camera(sc, _TARGET, os.environ['FIT'], lens=float(os.environ.get('LENS', '80')))
 if os.environ.get('CAMSAVE'):
     cam = sc.camera
-    _json.dump({'loc': list(cam.location), 'rot': list(cam.rotation_euler), 'lens': cam.data.lens, 'shift': [cam.data.shift_x, cam.data.shift_y]}, open(os.environ['CAMSAVE'], 'w'))
+    _json.dump({'loc': list(cam.location), 'rot': list(cam.rotation_euler), 'lens': cam.data.lens, 'shift': [cam.data.shift_x, cam.data.shift_y], 'root': [list(root.location), list(root.scale)]}, open(os.environ['CAMSAVE'], 'w'))
 render(sc, os.path.abspath(os.environ.get('OUT', 'sf.png')))
