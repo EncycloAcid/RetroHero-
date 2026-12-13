@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
@@ -57,6 +58,7 @@ import com.retrohero.app.data.PlayStat
 import com.retrohero.app.ui.components.ConsoleHardwareSpec
 import com.retrohero.app.ui.components.ConsolePreview
 import com.retrohero.app.ui.components.LocalToolbarInset
+import com.retrohero.app.ui.components.M3Console3dInspectorDialog
 import com.retrohero.app.ui.components.allConsoles
 import com.retrohero.app.ui.components.consoleName
 
@@ -174,6 +176,7 @@ private fun ConsoleCard(
     val equipped = editions.firstOrNull { it.id == equippedId } ?: editions.first()
     // Tapping a locked edition previews it without equipping, so you can see what you're playing for.
     var previewId by rememberSaveable(console) { mutableStateOf<String?>(null) }
+    var show3dView by rememberSaveable(console) { mutableStateOf(false) }
     val preview = editions.firstOrNull { it.id == previewId } ?: equipped
     val previewLocked = !ConsoleEditions.isUnlocked(preview, secondsPlayed)
 
@@ -194,7 +197,8 @@ private fun ConsoleCard(
                 Modifier
                     .size(150.dp, 112.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFF101116)),
+                    .background(Color(0xFF101116))
+                    .clickable { show3dView = true },
                 contentAlignment = Alignment.Center,
             ) {
                 AnimatedContent(
@@ -203,6 +207,19 @@ private fun ConsoleCard(
                     label = "consolePreview",
                 ) { e ->
                     ConsolePreview(console, e, Modifier.fillMaxSize().padding(8.dp))
+                }
+                Row(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = cs.primary, modifier = Modifier.size(11.dp))
+                    Text("3D", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
                 }
                 if (previewLocked) {
                     Row(
@@ -221,7 +238,7 @@ private fun ConsoleCard(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(consoleName(console), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = cs.onSurface)
-                Text("${hoursLabel(secondsPlayed)} played", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("${hoursLabel(secondsPlayed)} played · Tap for 3D", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
                 Text(preview.name, style = MaterialTheme.typography.labelLarge, color = rarityColor(preview.rarity))
                 Text(preview.note, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -246,6 +263,17 @@ private fun ConsoleCard(
                 )
             }
         }
+    }
+
+    if (show3dView) {
+        M3Console3dInspectorDialog(
+            console = console,
+            secondsPlayed = secondsPlayed,
+            equippedId = equippedId,
+            initialEditionId = preview.id,
+            onEquip = onEquip,
+            onDismiss = { show3dView = false },
+        )
     }
 }
 

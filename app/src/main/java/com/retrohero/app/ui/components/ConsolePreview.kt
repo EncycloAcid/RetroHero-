@@ -22,7 +22,7 @@ import com.retrohero.app.data.PhysicalMediaSpec
 
 /** The photo behind each console that has one. */
 internal fun consolePhotoRes(console: String): Int? = when (console) {
-    "nes" -> R.drawable.console_nes
+    "nes" -> R.drawable.console_nes_closed
     "snes" -> R.drawable.console_snes
     "n64" -> R.drawable.console_n64
     "gb" -> R.drawable.console_gb
@@ -35,6 +35,7 @@ internal fun consolePhotoRes(console: String): Int? = when (console) {
     "psx" -> R.drawable.console_ps1_closed
     "psp" -> R.drawable.console_psp
     "gc" -> R.drawable.console_gc_closed
+    "wii", "wiiu" -> R.drawable.console_wii
     "ps2" -> R.drawable.console_ps2
     "saturn" -> R.drawable.console_saturn
     "segacd" -> R.drawable.console_segacd

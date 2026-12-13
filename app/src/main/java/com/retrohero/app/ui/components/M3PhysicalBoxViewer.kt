@@ -67,6 +67,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -124,6 +125,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import com.retrohero.app.data.Box3dMath
 import com.retrohero.app.data.BoxFaceId
+import com.retrohero.app.data.ConsoleEditions
 import com.retrohero.app.data.Game
 import com.retrohero.app.data.GameDossier
 import com.retrohero.app.data.PhysicalMediaKind
@@ -140,7 +142,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Which 3D physical artifact is currently displayed on the LaunchBox-style turntable stage. */
-enum class PhysicalViewerSubject { RETAIL_BOX, GAME_MEDIA }
+enum class PhysicalViewerSubject { RETAIL_BOX, GAME_MEDIA, CONSOLE }
 
 /** Optional pre-decoded bitmaps (used by unit/screenshot tests; null in production where Coil loads live). */
 @Immutable
@@ -290,8 +292,17 @@ internal fun M3PhysicalBoxViewerSection(
         }
     }
 
-    val activeFaceLabel = remember(subject, effectiveYaw, spec) {
-        describeVisibleAngle(subject, effectiveYaw, spec)
+    val consoleId = remember(game.systemId) { ConsoleEditions.consoleOf(game.systemId) }
+    val consoleProfile = remember(consoleId) { Console3dProfile.forConsole(consoleId) }
+    val activeEdition = LocalConsoleEdition.current
+    var consoleLidOpen by remember(game.id) { mutableStateOf(false) }
+
+    val activeFaceLabel = remember(subject, effectiveYaw, spec, consoleLidOpen) {
+        if (subject == PhysicalViewerSubject.CONSOLE) {
+            describeConsoleAngle(effectiveYaw, consoleLidOpen)
+        } else {
+            describeVisibleAngle(subject, effectiveYaw, spec)
+        }
     }
     val assetProvenance = remember(
         subject,
@@ -302,21 +313,28 @@ internal fun M3PhysicalBoxViewerSection(
         spec.mediaKind.tabLabel,
         spec.mediaKind.isOpticalDisc,
         spec.caseStyle.label,
+        consoleProfile.modelCode,
+        activeEdition?.name,
     ) {
-        val parts = buildList {
-            if (textures.hasRealFront) add("Front")
-            if (textures.hasRealSpine) add("Spine")
-            if (textures.hasRealBack) add("Back")
-            if (textures.hasRealMedia) add(spec.mediaKind.tabLabel)
-        }
-        when {
-            parts.isNotEmpty() -> "LaunchBox · ${parts.joinToString(" · ")}"
-            subject == PhysicalViewerSubject.GAME_MEDIA -> if (spec.mediaKind.isOpticalDisc) {
-                "${spec.mediaKind.tabLabel} · Optical Media"
-            } else {
-                "${spec.mediaKind.tabLabel} · 3D Shell"
+        if (subject == PhysicalViewerSubject.CONSOLE) {
+            val edLabel = activeEdition?.takeUnless { it.isStock }?.name
+            if (edLabel != null) "3D Console · $edLabel" else "3D Hardware · ${consoleProfile.modelCode}"
+        } else {
+            val parts = buildList {
+                if (textures.hasRealFront) add("Front")
+                if (textures.hasRealSpine) add("Spine")
+                if (textures.hasRealBack) add("Back")
+                if (textures.hasRealMedia) add(spec.mediaKind.tabLabel)
             }
-            else -> "${spec.caseStyle.label} · 3D Case"
+            when {
+                parts.isNotEmpty() -> "LaunchBox · ${parts.joinToString(" · ")}"
+                subject == PhysicalViewerSubject.GAME_MEDIA -> if (spec.mediaKind.isOpticalDisc) {
+                    "${spec.mediaKind.tabLabel} · Optical Media"
+                } else {
+                    "${spec.mediaKind.tabLabel} · 3D Shell"
+                }
+                else -> "${spec.caseStyle.label} · 3D Case"
+            }
         }
     }
 
@@ -324,36 +342,42 @@ internal fun M3PhysicalBoxViewerSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Section Header + Subject Switcher (3D Case <-> Cartridge / Disc)
-        Row(
+        // Section Header + 3-Way Subject Switcher (Case | Cartridge/Disc | Console)
+        Column(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "3D box & ${spec.mediaKind.tabLabel.lowercase(Locale.US)}",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = cs.onSurface,
-                )
-                Text(
-                    text = if (tiltAvailable && tiltEnabled) {
-                        "Drag 360° · Tilt for live glint"
-                    } else {
-                        "Drag 360° · Double-tap to flip"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "3D box & ${spec.mediaKind.tabLabel.lowercase(Locale.US)}",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = cs.onSurface,
+                    )
+                    Text(
+                        text = if (tiltAvailable && tiltEnabled) {
+                            "Drag 360° · Tilt for live glint"
+                        } else {
+                            "Drag 360° · Double-tap to flip"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
-            // Segmented subject switcher: [ 3D Box | Cartridge/Disc ]
+            // Segmented subject switcher: [ Case | Cartridge/Disc | Console ]
             Row(
                 Modifier
+                    .horizontalScroll(rememberScrollState())
                     .clip(CircleShape)
                     .background(cs.surfaceContainerHigh)
                     .padding(3.dp),
@@ -383,6 +407,19 @@ internal fun M3PhysicalBoxViewerSection(
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             subject = PhysicalViewerSubject.GAME_MEDIA
                             snapToAngle(20f, -6f)
+                        }
+                    },
+                )
+                val consoleSelected = subject == PhysicalViewerSubject.CONSOLE
+                SubjectChip(
+                    label = "Console",
+                    icon = Icons.Rounded.Tv,
+                    selected = consoleSelected,
+                    onClick = {
+                        if (!consoleSelected) {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            subject = PhysicalViewerSubject.CONSOLE
+                            snapToAngle(22f, -6f)
                         }
                     },
                 )
@@ -451,18 +488,33 @@ internal fun M3PhysicalBoxViewerSection(
                 )
             }
 
-            // Real-time 3D Projected Box / Cartridge / Optical Disc
-            Physical3dStageCanvas(
-                subject = subject,
-                spec = spec,
-                textures = textures,
-                boxAspect = animatedBoxAspect,
-                yawDeg = effectiveYaw,
-                pitchDeg = effectivePitch,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 24.dp, bottom = 34.dp, start = 16.dp, end = 16.dp),
-            )
+            // Real-time 3D Projected Box / Cartridge / Optical Disc / Console Hardware
+            if (subject == PhysicalViewerSubject.CONSOLE) {
+                Console3dStageCanvas(
+                    console = consoleId,
+                    edition = activeEdition,
+                    yawDeg = effectiveYaw,
+                    pitchDeg = effectivePitch,
+                    lidOpen = consoleLidOpen,
+                    poweredOn = true,
+                    floorShadow = true,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 24.dp, bottom = 34.dp, start = 16.dp, end = 16.dp),
+                )
+            } else {
+                Physical3dStageCanvas(
+                    subject = subject,
+                    spec = spec,
+                    textures = textures,
+                    boxAspect = animatedBoxAspect,
+                    yawDeg = effectiveYaw,
+                    pitchDeg = effectivePitch,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 24.dp, bottom = 34.dp, start = 16.dp, end = 16.dp),
+                )
+            }
 
             // Top bar: Provenance pill (left, ellipsizes cleanly) + Fullscreen Zoom button (right, never overlaps!)
             Row(
@@ -631,6 +683,42 @@ internal fun M3PhysicalBoxViewerSection(
                         snapToAngle(180f, 0f)
                     },
                 )
+            } else if (subject == PhysicalViewerSubject.CONSOLE) {
+                AnglePresetChip(
+                    label = "3/4 View",
+                    active = !autoSpin && normYaw in 10f..55f,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        snapToAngle(22f, -6f)
+                    },
+                )
+                AnglePresetChip(
+                    label = "Front",
+                    active = !autoSpin && abs(normYaw) < 10f,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        snapToAngle(0f, 0f)
+                    },
+                )
+                AnglePresetChip(
+                    label = "Back I/O",
+                    active = !autoSpin && abs(normYaw) > 145f,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        snapToAngle(180f, 0f)
+                    },
+                )
+                if (consoleProfile.supportsLidToggle) {
+                    AnglePresetChip(
+                        label = if (consoleLidOpen) "Close Lid" else "Open Lid",
+                        active = consoleLidOpen,
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            consoleLidOpen = !consoleLidOpen
+                            if (abs(normYaw) > 95f) snapToAngle(18f, -6f)
+                        },
+                    )
+                }
             } else {
                 AnglePresetChip(
                     label = "${spec.mediaKind.tabLabel} Front",
@@ -788,7 +876,11 @@ internal fun M3PhysicalBoxInspectorDialog(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
 
+    val consoleId = remember(game.systemId) { ConsoleEditions.consoleOf(game.systemId) }
+    val consoleProfile = remember(consoleId) { Console3dProfile.forConsole(consoleId) }
+    val activeEdition = LocalConsoleEdition.current
     var subject by remember { mutableStateOf(initialSubject) }
+    var consoleLidOpen by remember { mutableStateOf(false) }
     var flatReadMode by remember { mutableStateOf(false) }
     var flatFaceIdx by remember { mutableIntStateOf(1) } // 0=Front, 1=Back, 2=Spine, 3=Media
     val yawAnim = remember { Animatable(initialYawDeg) }
@@ -834,7 +926,7 @@ internal fun M3PhysicalBoxInspectorDialog(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = game.title,
+                        text = if (subject == PhysicalViewerSubject.CONSOLE) consoleName(consoleId) else game.title,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = Color.White,
                         maxLines = 1,
@@ -843,6 +935,8 @@ internal fun M3PhysicalBoxInspectorDialog(
                     Text(
                         text = if (flatReadMode) {
                             "Pinch to zoom up to 3.5× to read back-of-box fine print"
+                        } else if (subject == PhysicalViewerSubject.CONSOLE) {
+                            "${consoleProfile.modelCode} · Drag 360° · Pinch to zoom (${String.format(Locale.US, "%.1f×", zoom)})"
                         } else {
                             "Drag anywhere to rotate 3D · Pinch to zoom (${String.format(Locale.US, "%.1f×", zoom)})"
                         },
@@ -853,33 +947,35 @@ internal fun M3PhysicalBoxInspectorDialog(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier
-                            .clip(CircleShape)
-                            .background(if (flatReadMode) cs.primary else Color.White.copy(alpha = 0.14f))
-                            .clickable {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                flatReadMode = !flatReadMode
-                                zoom = 1f
-                                panOffset = Offset.Zero
-                                if (flatReadMode) {
-                                    val y = abs(normalizeSignedDegrees(yawAnim.value))
-                                    flatFaceIdx = when {
-                                        subject == PhysicalViewerSubject.GAME_MEDIA -> 3
-                                        y > 130f -> 1
-                                        y in 60f..130f -> 2
-                                        else -> 0
+                    if (subject != PhysicalViewerSubject.CONSOLE || flatReadMode) {
+                        Row(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(if (flatReadMode) cs.primary else Color.White.copy(alpha = 0.14f))
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    flatReadMode = !flatReadMode
+                                    zoom = 1f
+                                    panOffset = Offset.Zero
+                                    if (flatReadMode) {
+                                        val y = abs(normalizeSignedDegrees(yawAnim.value))
+                                        flatFaceIdx = when {
+                                            subject == PhysicalViewerSubject.GAME_MEDIA -> 3
+                                            y > 130f -> 1
+                                            y in 60f..130f -> 2
+                                            else -> 0
+                                        }
                                     }
                                 }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (flatReadMode) "3D View" else "Read Flat",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (flatReadMode) cs.onPrimary else Color.White,
-                        )
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (flatReadMode) "3D View" else "Read Flat",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (flatReadMode) cs.onPrimary else Color.White,
+                            )
+                        }
                     }
 
                     if (zoom > 1.05f) {
@@ -946,6 +1042,25 @@ internal fun M3PhysicalBoxInspectorDialog(
                                 translationY = panOffset.y
                             },
                     )
+                } else if (subject == PhysicalViewerSubject.CONSOLE) {
+                    Console3dStageCanvas(
+                        console = consoleId,
+                        edition = activeEdition,
+                        yawDeg = yawAnim.value,
+                        pitchDeg = pitchDeg,
+                        lidOpen = consoleLidOpen,
+                        poweredOn = true,
+                        floorShadow = true,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp)
+                            .graphicsLayer {
+                                scaleX = zoom
+                                scaleY = zoom
+                                translationX = panOffset.x
+                                translationY = panOffset.y
+                            },
+                    )
                 } else {
                     Physical3dStageCanvas(
                         subject = subject,
@@ -1004,18 +1119,12 @@ internal fun M3PhysicalBoxInspectorDialog(
                     )
                     InspectorPill(
                         label = "Flip to Back",
-                        selected = subject == PhysicalViewerSubject.RETAIL_BOX && abs(normalizeSignedDegrees(yawAnim.value)) > 120f,
+                        selected = (subject == PhysicalViewerSubject.RETAIL_BOX || subject == PhysicalViewerSubject.CONSOLE) && abs(normalizeSignedDegrees(yawAnim.value)) > 120f,
                         onClick = {
-                            subject = PhysicalViewerSubject.RETAIL_BOX
+                            if (subject == PhysicalViewerSubject.GAME_MEDIA) {
+                                subject = PhysicalViewerSubject.RETAIL_BOX
+                            }
                             snapYaw(180f)
-                        },
-                    )
-                    InspectorPill(
-                        label = "Spine",
-                        selected = false,
-                        onClick = {
-                            subject = PhysicalViewerSubject.RETAIL_BOX
-                            snapYaw(88f)
                         },
                     )
                     InspectorPill(
@@ -1026,6 +1135,24 @@ internal fun M3PhysicalBoxInspectorDialog(
                             snapYaw(18f)
                         },
                     )
+                    InspectorPill(
+                        label = "Console",
+                        selected = subject == PhysicalViewerSubject.CONSOLE && abs(normalizeSignedDegrees(yawAnim.value)) <= 120f,
+                        onClick = {
+                            subject = PhysicalViewerSubject.CONSOLE
+                            snapYaw(22f)
+                        },
+                    )
+                    if (subject == PhysicalViewerSubject.CONSOLE && consoleProfile.supportsLidToggle) {
+                        InspectorPill(
+                            label = if (consoleLidOpen) "Close Lid" else "Open Lid",
+                            selected = consoleLidOpen,
+                            onClick = {
+                                consoleLidOpen = !consoleLidOpen
+                                if (abs(normalizeSignedDegrees(yawAnim.value)) > 95f) snapYaw(18f)
+                            },
+                        )
+                    }
                 }
 
                 if (onPlayFromModel != null) {
@@ -4671,7 +4798,7 @@ internal fun buildProceduralDiscUndersideBitmap(spec: PhysicalMediaSpec): Bitmap
 
 // ---- Gesture, Tilt Sensor & Angle Formatting Helpers --------------------------------------------
 
-private fun normalizeSignedDegrees(deg: Float): Float {
+internal fun normalizeSignedDegrees(deg: Float): Float {
     var d = deg % 360f
     if (d > 180f) d -= 360f
     if (d < -180f) d += 360f
@@ -4710,7 +4837,7 @@ private fun describeVisibleAngle(
  * if the user's initial movement is horizontal (`|dx| > |dy|`), locks into smooth 360° 3D spin + fling;
  * if vertical, yields immediately so the parent page scrolls naturally.
  */
-private fun Modifier.horizontalSpinGesture(
+internal fun Modifier.horizontalSpinGesture(
     onDragStart: () -> Unit,
     onDragDelta: (dx: Float, dy: Float) -> Unit,
     onFlingVelocityX: (vx: Float) -> Unit,
@@ -4761,7 +4888,7 @@ private fun Modifier.horizontalSpinGesture(
  * returning `(sensorPresent, State<Offset(yawOffsetDeg, pitchOffsetDeg)>)` relative to the user's natural grip angle.
  */
 @Composable
-private fun rememberDeviceTiltAngles(
+internal fun rememberDeviceTiltAngles(
     enabled: Boolean,
     recenterNonce: Int,
 ): Pair<Boolean, State<Offset>> {

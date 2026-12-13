@@ -295,6 +295,7 @@ fun M3ExpressiveAppView(
                                 dossierFor = cachedDossierFor,
                                 loadDossier = loadDossierFor?.let { load -> { g: Game -> load(g, false) } },
                                 showCasesEverywhere = showCasesEverywhere,
+                                onOpenConsoleCollection = { consoleCollectionOpen = true },
                             )
                             1 -> M3LibraryPage(
                                 games = games,

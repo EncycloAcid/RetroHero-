@@ -36,10 +36,11 @@ object ConsoleArt {
      * (grey, black or white) and are repainted by brightness instead.
      */
     private fun stockHueFor(resId: Int): Float? = when (resId) {
-        R.drawable.console_gc, R.drawable.console_gc_body, R.drawable.console_gc_lid, R.drawable.console_gc_closed -> 246f
+        R.drawable.console_gc, R.drawable.console_gc_body, R.drawable.console_gc_lid -> 246f
+        R.drawable.console_gc_closed -> 239f
         R.drawable.console_gbc -> 180f
-        R.drawable.console_gba -> 226f
-        R.drawable.console_3ds -> 199f
+        R.drawable.console_gba -> 237f
+        R.drawable.console_3ds -> 193f
         else -> null
     }
 

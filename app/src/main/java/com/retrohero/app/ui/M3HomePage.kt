@@ -137,6 +137,7 @@ internal fun M3HomePage(
     dossierFor: (Game) -> GameDossier? = { null },
     loadDossier: (suspend (Game) -> GameDossier)? = null,
     showCasesEverywhere: Boolean = false,
+    onOpenConsoleCollection: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val inset = LocalToolbarInset.current
@@ -428,11 +429,36 @@ internal fun M3HomePage(
             if (activeSystems.isNotEmpty()) {
                 item(key = "m3_home_consoles") {
                     Column(Modifier.m3StaggeredEntrance(3), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        M3ShelfHeader(
-                            title = "Consoles",
-                            badgeText = "${activeSystems.size}",
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            M3ShelfHeader(
+                                title = "Consoles",
+                                badgeText = "${activeSystems.size}",
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (onOpenConsoleCollection != null) {
+                                Row(
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(cs.secondaryContainer)
+                                        .clickable(onClick = onOpenConsoleCollection)
+                                        .padding(horizontal = 11.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "3D View",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = cs.onSecondaryContainer,
+                                    )
+                                }
+                            }
+                        }
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 20.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
