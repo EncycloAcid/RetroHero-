@@ -322,6 +322,22 @@ b53f858aa1584229a7f906239fc158a2 (Sketchfab, CC BY 4.0), with `UNIT=100 LENS=50 
   z 0.066, on the groove above the PS logo, which gives render px (248,258)-(501,344). A 12 cm
   slide gives (-148,152). The RESET lamp is at (523,341).
 
+## Dreamcast (3D render)
+
+`console_dc.webp` (720x578) comes from "Sega Dreamcast" by Zerescas, uid
+f82d99e4739e42f4abfc37cb97918cfc (Sketchfab, CC BY 4.0).
+
+- **Shell:** the model's case material is dark glass: base colour factor 0.18, transmission 1,
+  alpha blend. A copy of `scene.gltf` sets the factor to 1, drops the transmission extension and
+  makes the material opaque. `HIDE=Disc_Disc_0` hides the disc.
+- **Settings:** `UNIT=10 CAM=34,40,172 WORLD=0.15 LIGHTMUL="fill:0.35,key:1.7,top:1.2"
+  PYHOOK=hooks/rough.py NONORMAL=Case,Door_and_ports VALMUL="Case:1.15,Door_and_ports:1.15"`.
+  `LIGHTMUL` (in `kit.py`) scales the named studio lights, so the white shell gets some shape.
+- **Lid:** `recipes/circ.py` projects a circle onto the crop. The lid rim is centre (0, 0) and
+  radius 1.12 at z 1.05, in import units, with ROOT (0, -1.20156, -0.02226) at scale 10. That gives
+  the `PhotoLidSpec` oval (133,96)-(575,368). The power lamp is the triangle at the front of the
+  lid, (238,338).
+
 ## GameCube (DOL-001)
 
 - **Model:** "Gamecube With Controller" by ZodaSG on Sketchfab

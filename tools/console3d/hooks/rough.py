@@ -16,4 +16,17 @@ for _spec in filter(None, os.environ.get('VALMUL', '').split(',')):
     if not _in.links: continue
     _src = _in.links[0].from_socket; _hs = _nt.nodes.new('ShaderNodeHueSaturation')
     _hs.inputs['Value'].default_value = float(_v); _nt.links.new(_src, _hs.inputs['Color']); _nt.links.new(_hs.outputs['Color'], _in)
+# NOTRANS=mat,... (or *) turns transmission off (some models ship an opaque shell as glass).
+for _n in filter(None, os.environ.get('NOTRANS', '').split(',')):
+    for _m in [m for m in bpy.data.materials if m.use_nodes and (_n == '*' or m.name == _n)]:
+        _b = _m.node_tree.nodes.get('Principled BSDF')
+        if not _b: continue
+        _in = _b.inputs.get('Transmission Weight') or _b.inputs.get('Transmission')
+        for _l in list(_in.links): _m.node_tree.links.remove(_l)
+        _in.default_value = 0.0; print('NOTRANS', _m.name)
+# NONORMAL=mat,... drops a material's normal map.
+for _n in filter(None, os.environ.get('NONORMAL', '').split(',')):
+    _m = bpy.data.materials.get(_n); _b = _m.node_tree.nodes.get('Principled BSDF')
+    for _l in list(_b.inputs['Normal'].links): _m.node_tree.links.remove(_l)
+    print('NONORMAL', _n)
 exec(open('hooks/tint.py').read())

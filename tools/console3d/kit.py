@@ -110,7 +110,8 @@ def studio(sc, target=(0, 0, 3), cam_dist=62, cam_elev=28, cam_az=-32, lens=85, 
     def area(name, loc, size, power, color=(1, 1, 1)):
         bpy.ops.object.light_add(type='AREA', location=loc)
         l = bpy.context.active_object; l.name = name
-        l.data.size = size; l.data.energy = power; l.data.color = color
+        _lm = dict((k, float(v)) for k, v in (p.split(':') for p in filter(None, os.environ.get('LIGHTMUL', '').split(','))))
+        l.data.size = size; l.data.energy = power * _lm.get(name, 1.0); l.data.color = color   # LIGHTMUL=key:1.2,fill:0.4
         dd = t - Vector(loc); l.rotation_euler = dd.to_track_quat('-Z', 'Y').to_euler()
         return l
     tl = float(os.environ.get('TOPLIT', '0'))      # 0..1: move light from the front softboxes to overhead
