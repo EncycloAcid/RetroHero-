@@ -297,7 +297,7 @@ area = np.zeros(len(all_mats))
 for poly in me.polygons:
     if emat[poly.index] >= 0: area[emat[poly.index]] += poly.area
 order = np.argsort(-area)
-prim = next((int(i) for i in order if params[i]['emit'] < 0.2), int(order[0]))
+prim = int(order[0]) if area[order[0]] > 0.4 * area.sum() else next((int(i) for i in order if params[i]['emit'] < 0.2), int(order[0]))
 pc = np.array(params[prim]['rgb'])
 ROLE = dict(PRIMARY_SHELL=0, SECONDARY_SHELL=1, DARK_TRIM=2, METAL=5, SCREEN_LCD=8, LED=10)
 mats = []
