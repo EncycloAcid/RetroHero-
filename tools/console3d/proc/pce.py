@@ -18,11 +18,10 @@ prism('seamband', rrect(-W/2 + 0.12, W/2 - 0.12, -W/2 + 0.12, W/2 - 0.12, 0.4), 
 CX = 3.25
 ch = box('c_channel', (2 * CX, 9.0, 2.0), (0, -W/2 - 4.5 + 8.0, H - 0.6 + 1.0), white, bevel=0); cut(upper, ch)
 sc_ = cyl('c_scoop', 2.25, 2.0, (0, -4.6, H - 1.15 + 1.0), white, bevel=0, verts=64); cut(upper, sc_)
-sl = box('c_slot', (6.0, 0.55, 2.0), (0, 1.25, H - 0.95 + 1.0), white, bevel=0); cut(upper, sl)
-box('slot_in', (6.0, 0.55, 0.1), (0, 1.25, H - 0.9), dark, bevel=0)
-
-for i in range(16): box(f'pin{i}', (0.12, 0.2, 0.02), (-2.4 + i * 0.32, 1.32, H - 0.62), gold, bevel=0)
-box('slot_pcb2', (5.6, 0.2, 0.05), (0, 1.32, H - 0.65), pcb, bevel=0)
+# The HuCard slides flat along the channel floor into a slit in the channel's back wall (y 1.0).
+sl = box('c_slot', (6.0, 1.4, 0.36), (0, 1.0 + 0.6, H - 0.6 + 0.17), white, bevel=0); cut(upper, sl)
+box('slot_in', (6.0, 0.05, 0.36), (0, 2.25, H - 0.6 + 0.17), dark, bevel=0)
+box('slot_floor', (6.0, 1.3, 0.02), (0, 1.6, H - 0.6 + 0.01), dark, bevel=0)
 # Vent grilles: one left of the channel, one at the front right.
 for i in range(5):
     cut(upper, box(f'c_vl{i}', (2.4, 0.13, 1.0), (-5.1, 0.9 - i * 0.36, H), white, bevel=0))

@@ -113,7 +113,9 @@ for _n in filter(None, os.environ.get('HIDEPOST', '').split(',')):
 # ONLY=a b c (or @file): every other visible mesh becomes a holdout (cuts alpha), for layer sprites.
 _only = os.environ.get('ONLY', '')
 if _only:
-    names = set((open(_only[1:]).read() if _only.startswith('@') else _only).split())
+    # A file lists one name per line (names may hold spaces); a single line that isn't one object's name is space-separated.
+    _ln = [l.strip() for l in open(_only[1:]).read().split('\n') if l.strip()] if _only.startswith('@') else [_only]
+    names = set(_ln) if len(_ln) > 1 or (_ln and _ln[0] in bpy.data.objects) else set(' '.join(_ln).split())
     for o in sc.objects:
         if o.type == 'MESH' and o.name != 'root' and not o.hide_render and o.name not in names: o.is_holdout = True
 bpy.context.view_layer.update()

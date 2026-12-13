@@ -133,6 +133,15 @@ def studio(sc, target=(0, 0, 3), cam_dist=62, cam_elev=28, cam_az=-32, lens=85, 
     return cam
 
 def render(sc, path):
+    import os
+    if os.environ.get('RIGSAVE'):   # rig extraction: save the finished scene + its camera projection, no render
+        import json, numpy as np
+        dg = bpy.context.evaluated_depsgraph_get(); cam = sc.camera
+        W_, H_ = sc.render.resolution_x, sc.render.resolution_y
+        P = np.array(cam.calc_matrix_camera(dg, x=W_, y=H_)) @ np.array(cam.matrix_world.inverted())
+        json.dump({'P': P.tolist(), 'w': W_, 'h': H_}, open(os.environ['RIGSAVE'] + '.json', 'w'))
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.environ['RIGSAVE']))
+        return
     sc.render.filepath = path
     sc.render.image_settings.file_format = 'PNG'
     sc.render.image_settings.color_mode = 'RGBA'

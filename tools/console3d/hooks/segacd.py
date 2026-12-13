@@ -39,6 +39,9 @@ prism('scd_base', rrect(-17.7, 23.7, -11.6, 10.8, 1.0, 6.0, 1.2, 1.0), 0.0, BASE
 X0, X1, Y0, Y1 = 4.95, 23.1, -10.6, 10.6
 prism('scd_band', rrect(X0, X1, Y0, Y1, 0.8, 5.4, 1.0, 0.6), BASEZ, 3.3, grey, bevel=0.35)
 prism('scd_shell', rrect(X0 + 0.05, X1 - 0.05, Y0 + 0.12, Y1, 0.8, 5.3, 1.0, 0.6), 3.25, 5.05, blk, bevel=0.85, segs=6)
+if os.environ.get('SCDWELL'):   # open-lid renders: the disc well under the lid
+    _w = prism('scd_wellcut', rrect(6.85, 21.25, -6.85, 8.75, 1.1, 3.0, 1.1, 1.1), 3.9, 6.0, dark)
+    cut(bpy.data.objects['scd_shell'], _w); _w.hide_render = True; _w.hide_viewport = True
 # Lid and its grip.
 prism('scd_lid', rrect(6.5, 21.6, -7.2, 9.1, 1.4, 3.4, 1.4, 1.4), 5.0, 5.2, lidm, bevel=0.08, segs=3)
 g = cyl('scd_grip', 1.0, 0.16, (16.2, -5.0, 5.2), oval, bevel=0.06, verts=64); g.scale = (2.7, 1.15, 1.0)

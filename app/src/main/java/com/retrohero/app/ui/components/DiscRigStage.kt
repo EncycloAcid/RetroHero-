@@ -1,0 +1,352 @@
+package com.retrohero.app.ui.components
+
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path as AndroidPath
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.retrohero.app.R
+import com.retrohero.app.data.PhysicalMediaSpec
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * A top-loading disc console rendered from its 3D model with the lid up ([open]), the same console
+ * with the lid taken off ([body]) and the lid alone at 7 angles from open to shut ([lid], a vertical
+ * strip placed at [lidFrame] = x, y, w, h in the 720 px wide picture).
+ *
+ * [m] is the render camera (3x4, world units to picture pixels). The disc lies flat on the spindle
+ * at [seat] with [radius]; [rim] is the bay's opening (x, y pairs) at height [rimZ], so a disc below
+ * it is only seen through the opening. While the lid is open more than [lidOver] it stands behind
+ * the disc; once lower than the camera's elevation it passes in front.
+ */
+internal class DiscRig(
+    @DrawableRes val open: Int,
+    @DrawableRes val body: Int,
+    @DrawableRes val lid: Int,
+    val imgH: Float,
+    val lidFrame: FloatArray,
+    val m: FloatArray,
+    val seat: FloatArray,
+    val radius: Float,
+    val rim: FloatArray,
+    val rimZ: Float,
+    val lidOver: Float,
+    val led: FloatArray,
+)
+
+/** Pure geometry for [DiscRig]. */
+internal object DiscRigMath {
+    fun project(rig: DiscRig, x: Float, y: Float, z: Float, out: FloatArray, o: Int) {
+        val m = rig.m
+        val w = m[8] * x + m[9] * y + m[10] * z + m[11]
+        out[o] = (m[0] * x + m[1] * y + m[2] * z + m[3]) / w
+        out[o + 1] = (m[4] * x + m[5] * y + m[6] * z + m[7]) / w
+    }
+
+    /** Disc centre (world) at insertion [depth]: held above and in front of the bay, then lowered onto the spindle. */
+    fun centreAt(rig: DiscRig, depth: Float): FloatArray {
+        val d = depth.coerceIn(0f, 1f)
+        val lift = (1f - d) * rig.radius * 1.9f
+        val forward = (1f - d) * (1f - d) * rig.radius * 0.7f
+        return floatArrayOf(rig.seat[0], rig.seat[1] - forward, rig.seat[2] + lift)
+    }
+
+    /** Tilt (radians) toward the viewer while the disc is held, flat once it is seated. */
+    fun tiltAt(depth: Float): Float {
+        val d = depth.coerceIn(0f, 1f)
+        return (1f - d) * (1f - d) * 0.30f
+    }
+
+    /**
+     * The disc's square (TL, TR, BR, BL as x,y pairs in picture pixels) at [depth], turned [spinDeg]
+     * about its axis and dropped [drop] world units along it (for the edge).
+     */
+    fun discQuad(rig: DiscRig, depth: Float, spinDeg: Float, drop: Float, out: FloatArray) {
+        val c = centreAt(rig, depth)
+        val t = tiltAt(depth)
+        // Disc axes: u to the right, v toward the back, n up; tilted about u so the label leans to us.
+        val vx = 0f
+        val vy = cos(t)
+        val vz = sin(t)
+        val nx = 0f
+        val ny = -sin(t)
+        val nz = cos(t)
+        val a = Math.toRadians(spinDeg.toDouble())
+        val ca = cos(a).toFloat()
+        val sa = sin(a).toFloat()
+        val r = rig.radius
+        val us = floatArrayOf(ca, sa * vy, sa * vz)
+        val vs = floatArrayOf(-sa, ca * vy, ca * vz)
+        val cx = c[0] - nx * drop
+        val cy = c[1] - ny * drop
+        val cz = c[2] - nz * drop
+        val su = floatArrayOf(-1f, 1f, 1f, -1f)
+        val sv = floatArrayOf(1f, 1f, -1f, -1f)
+        for (i in 0..3) {
+            project(
+                rig,
+                cx + (us[0] * su[i] + vs[0] * sv[i]) * r,
+                cy + (us[1] * su[i] + vs[1] * sv[i]) * r,
+                cz + (us[2] * su[i] + vs[2] * sv[i]) * r,
+                out, i * 2,
+            )
+        }
+    }
+
+    /** The bay opening in picture pixels, as a closed polygon. */
+    fun rimPx(rig: DiscRig): FloatArray {
+        val n = rig.rim.size / 2
+        val out = FloatArray(n * 2)
+        for (i in 0 until n) project(rig, rig.rim[i * 2], rig.rim[i * 2 + 1], rig.rimZ, out, i * 2)
+        return out
+    }
+}
+
+internal object DiscRigs {
+    fun of(console: String): DiscRig? = when (console) {
+        // Generated by tools/console3d/lidr/pack.py from the lid renders (lidr/run.sh).
+        "saturn" -> DiscRig(
+            open = R.drawable.console_saturn_open, body = R.drawable.console_saturn_body, lid = R.drawable.console_saturn_lid,
+            imgH = 642f, lidFrame = floatArrayOf(157f, 3f, 423f, 440f),
+            m = floatArrayOf(21.5088f, 11.5313f, -2.21045f, 371.149f, 4.87121f, -12.0567f, -20.761f, 420.944f, -0.00265885f, 0.00658088f, -0.00595569f, 1f),
+            seat = floatArrayOf(0f, -0.8f, 5.3f), radius = 5.26316f,
+            rim = floatArrayOf(6.95f, 3.05f, 6.86481f, 3.69705f, 6.61506f, 4.3f, 6.21777f, 4.81777f, 5.7f, 5.21506f, 5.09705f, 5.46481f, 4.45f, 5.55f, -4.5f, 5.55f, -5.14705f, 5.46481f, -5.75f, 5.21506f, -6.26777f, 4.81777f, -6.66506f, 4.3f, -6.91481f, 3.69705f, -7f, 3.05f, -7f, -4.65f, -6.91481f, -5.29705f, -6.66506f, -5.9f, -6.26777f, -6.41777f, -5.75f, -6.81506f, -5.14705f, -7.06481f, -4.5f, -7.15f, 4.45f, -7.15f, 5.09705f, -7.06481f, 5.7f, -6.81506f, 6.21777f, -6.41777f, 6.61506f, -5.9f, 6.86481f, -5.29705f, 6.95f, -4.65f), rimZ = 6f,
+            lidOver = 0.533333f, led = floatArrayOf(0.231424f, 0.651895f),
+        )
+        "dc" -> DiscRig(
+            open = R.drawable.console_dc_open, body = R.drawable.console_dc_body, lid = R.drawable.console_dc_lid,
+            imgH = 813f, lidFrame = floatArrayOf(139f, 4f, 562f, 610f),
+            m = floatArrayOf(14.4566f, 11.6808f, -1.34238f, 363.227f, 5.27899f, -7.82642f, -16.2506f, 601.551f, -0.00246289f, 0.00365139f, -0.0036957f, 1f),
+            seat = floatArrayOf(0f, 0.33f, 9.25f), radius = 8.4507f,
+            rim = floatArrayOf(11.5f, 0.3f, 11.279f, 2.54354f, 10.6246f, 4.70086f, 9.5619f, 6.68906f, 8.13173f, 8.43173f, 6.38906f, 9.8619f, 4.40086f, 10.9246f, 2.24354f, 11.579f, 7.04172e-16f, 11.8f, -2.24354f, 11.579f, -4.40086f, 10.9246f, -6.38906f, 9.8619f, -8.13173f, 8.43173f, -9.5619f, 6.68906f, -10.6246f, 4.70086f, -11.279f, 2.54354f, -11.5f, 0.3f, -11.279f, -1.94354f, -10.6246f, -4.10086f, -9.5619f, -6.08906f, -8.13173f, -7.83173f, -6.38906f, -9.2619f, -4.40086f, -10.3246f, -2.24354f, -10.979f, -2.11252e-15f, -11.2f, 2.24354f, -10.979f, 4.40086f, -10.3246f, 6.38906f, -9.2619f, 8.13173f, -7.83173f, 9.5619f, -6.08906f, 10.6246f, -4.10086f, 11.279f, -1.94354f), rimZ = 9.5f,
+            lidOver = 0.533333f, led = floatArrayOf(0.332438f, 0.702638f),
+        )
+        "segacd" -> DiscRig(
+            open = R.drawable.console_segacd_open, body = R.drawable.console_segacd_body, lid = R.drawable.console_segacd_lid,
+            imgH = 485f, lidFrame = floatArrayOf(422f, 3f, 292f, 447f),
+            m = floatArrayOf(14.8731f, 5.67111f, -2.02506f, 329.976f, 1.03045f, -5.84399f, -14.8528f, 334.444f, -0.00157993f, 0.00896024f, -0.00613699f, 1f),
+            seat = floatArrayOf(14.05f, 0.95f, 4.3f), radius = 6f,
+            rim = floatArrayOf(21.25f, 7.65f, 21.2125f, 7.9347f, 21.1026f, 8.2f, 20.9278f, 8.42782f, 20.7f, 8.60263f, 20.4347f, 8.71252f, 20.15f, 8.75f, 7.95f, 8.75f, 7.6653f, 8.71252f, 7.4f, 8.60263f, 7.17218f, 8.42782f, 6.99737f, 8.2f, 6.88748f, 7.9347f, 6.85f, 7.65f, 6.85f, -5.75f, 6.88748f, -6.0347f, 6.99737f, -6.3f, 7.17218f, -6.52782f, 7.4f, -6.70263f, 7.6653f, -6.81252f, 7.95f, -6.85f, 20.15f, -6.85f, 20.4347f, -6.81252f, 20.7f, -6.70263f, 20.9278f, -6.52782f, 21.1026f, -6.3f, 21.2125f, -6.0347f, 21.25f, -5.75f), rimZ = 5.05f,
+            lidOver = 0.453333f, led = floatArrayOf(0.585394f, 0.863729f),
+        )
+        // PS1 / GameCube: their earlier lid renders, rigged by lidr/pack_old.py.
+        "psx" -> DiscRig(
+            open = R.drawable.console_ps1, body = R.drawable.console_ps1_body, lid = R.drawable.console_ps1_lid,
+            imgH = 684f, lidFrame = floatArrayOf(151f, 3f, 419f, 578f),
+            m = floatArrayOf(26.1866f, 3.44332f, -2.69022f, 360.332f, 0f, -11.7751f, -24.0316f, 537.442f, 0f, 0.00955597f, -0.00746594f, 1f),
+            seat = floatArrayOf(-0.1f, 0.1f, 5.13f), radius = 5.40541f,
+            rim = floatArrayOf(7.45f, 0.025f, 7.30685f, 1.47842f, 6.8829f, 2.87599f, 6.19445f, 4.164f, 5.26795f, 5.29295f, 4.139f, 6.21945f, 2.85099f, 6.9079f, 1.45342f, 7.33185f, 4.56181e-16f, 7.475f, -1.45342f, 7.33185f, -2.85099f, 6.9079f, -4.139f, 6.21945f, -5.26795f, 5.29295f, -6.19445f, 4.164f, -6.8829f, 2.87599f, -7.30685f, 1.47842f, -7.45f, 0.025f, -7.30685f, -1.42842f, -6.8829f, -2.82599f, -6.19445f, -4.114f, -5.26795f, -5.24295f, -4.139f, -6.16945f, -2.85099f, -6.8579f, -1.45342f, -7.28185f, -1.36854e-15f, -7.425f, 1.45342f, -7.28185f, 2.85099f, -6.8579f, 4.139f, -6.16945f, 5.26795f, -5.24295f, 6.19445f, -4.114f, 6.8829f, -2.82599f, 7.30685f, -1.42842f), rimZ = 4.91f,
+            lidOver = 0.487179f, led = floatArrayOf(0.134028f, 0.850877f),
+        )
+        "gc" -> DiscRig(
+            open = R.drawable.console_gc, body = R.drawable.console_gc_body, lid = R.drawable.console_gc_lid,
+            imgH = 1408f, lidFrame = floatArrayOf(77f, 6f, 566f, 972f),
+            m = floatArrayOf(65.8868f, 3.34507f, -2.80684f, 360f, 0f, -33.8018f, -57.646f, 1111.89f, 0f, 0.00929185f, -0.00779679f, 1f),
+            seat = floatArrayOf(5.68914e-05f, -1.64448f, 6.27779f), radius = 2.4f,
+            rim = floatArrayOf(3.63006f, 3.48552f, 3.61983f, 3.56317f, 3.58986f, 3.63552f, 3.54219f, 3.69765f, 3.48006f, 3.74533f, 3.4077f, 3.7753f, 3.33006f, 3.78552f, -3.32994f, 3.78552f, -3.40759f, 3.7753f, -3.47994f, 3.74533f, -3.54208f, 3.69765f, -3.58975f, 3.63552f, -3.61972f, 3.56317f, -3.62994f, 3.48552f, -3.62994f, -4.07448f, -3.61972f, -4.15212f, -3.58975f, -4.22448f, -3.54208f, -4.28661f, -3.47994f, -4.33429f, -3.40759f, -4.36426f, -3.32994f, -4.37448f, 3.33006f, -4.37448f, 3.4077f, -4.36426f, 3.48006f, -4.33429f, 3.54219f, -4.28661f, 3.58986f, -4.22448f, 3.61983f, -4.15212f, 3.63006f, -4.07448f), rimZ = 6.72779f,
+            lidOver = 0.4f, led = floatArrayOf(0.138889f, 0.507102f),
+        )
+        else -> null
+    }
+}
+
+@Composable
+private fun rememberRigPhoto(@DrawableRes res: Int): ImageBitmap? {
+    val context = LocalContext.current
+    val edition = LocalConsoleEdition.current
+    return remember(res, edition?.id) { ConsoleArt.photo(context, res, edition)?.asImageBitmap() }
+}
+
+@Composable
+internal fun RiggedDiscStage(
+    rig: DiscRig,
+    spec: PhysicalMediaSpec,
+    hwSpec: ConsoleHardwareSpec,
+    textures: ResolvedPhysicalTextures,
+    frame: ConsoleInsertionFrame,
+    modifier: Modifier = Modifier,
+) {
+    val open = rememberRigPhoto(rig.open)
+    val body = rememberRigPhoto(rig.body)
+    val lid = rememberRigPhoto(rig.lid)
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
+    val edgePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(176, 182, 192) } }
+    val shadowPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val rimPx = remember(rig) { DiscRigMath.rimPx(rig) }
+    // Scene bounds: the console plus the disc where it's first held.
+    val bounds = remember(rig) {
+        val q = FloatArray(8)
+        DiscRigMath.discQuad(rig, 0f, 0f, 0f, q)
+        floatArrayOf(
+            min(0f, minOf(q[0], q[2], q[4], q[6])),
+            min(0f, minOf(q[1], q[3], q[5], q[7])),
+            max(720f, maxOf(q[0], q[2], q[4], q[6])),
+            max(rig.imgH, maxOf(q[1], q[3], q[5], q[7])),
+        )
+    }
+    val label = textures.mediaFront
+
+    Canvas(modifier.fillMaxSize()) {
+        val floor = 340.dp.toPx()
+        val maxW = min(size.width - 24.dp.toPx(), 336.dp.toPx())
+        val maxH = floor - 8.dp.toPx()
+        val s = minOf(maxW / (bounds[2] - bounds[0]), maxH / (bounds[3] - bounds[1]), maxW / 720f)
+        val cw = 720f * s
+        val ch = rig.imgH * s
+        val left = size.width * 0.5f - cw * 0.5f
+        val top = floor - ch
+        drawConsoleShadow(left + cw * 0.5f, floor + 4.dp.toPx(), cw * 1.02f, 26.dp.toPx())
+
+        val closing = frame.lidOpen < 0.999f && body != null && lid != null
+        val base = if (closing) body else open ?: body
+        base?.let { drawImage(it, dstOffset = IntOffset(left.roundToInt(), top.roundToInt()), dstSize = IntSize(cw.roundToInt(), ch.roundToInt())) }
+
+        val lidBehind = closing && frame.lidOpen >= rig.lidOver
+        if (lidBehind) drawLidFrame(lid!!, rig, left, top, s, frame.lidOpen)
+
+        val depth = frame.insertDepth
+        val centre = DiscRigMath.centreAt(rig, depth)
+        drawIntoCanvas { c ->
+            val canvas = c.nativeCanvas
+            fun px(arr: FloatArray) {
+                for (i in arr.indices step 2) {
+                    arr[i] = left + arr[i] * s
+                    arr[i + 1] = top + arr[i + 1] * s
+                }
+            }
+            val rimPath = AndroidPath().apply {
+                val r = rimPx.copyOf().also { px(it) }
+                moveTo(r[0], r[1])
+                for (i in 2 until r.size step 2) lineTo(r[i], r[i + 1])
+                close()
+            }
+            // Its shadow on the bay floor grows darker and tighter as it comes down.
+            if (depth > 0.02f) {
+                val ring = FloatArray(64)
+                val rr = rig.radius * (1.12f - 0.12f * depth)
+                for (i in 0 until 32) {
+                    val a = i / 32f * 2f * Math.PI.toFloat()
+                    DiscRigMath.project(rig, rig.seat[0] + cos(a) * rr, rig.seat[1] + sin(a) * rr - 0.06f * rig.radius, rig.seat[2] - 0.02f, ring, i * 2)
+                }
+                px(ring)
+                val p = AndroidPath().apply { moveTo(ring[0], ring[1]); for (i in 2 until 64 step 2) lineTo(ring[i], ring[i + 1]); close() }
+                shadowPaint.color = android.graphics.Color.argb((70 * depth).roundToInt().coerceIn(0, 255), 0, 0, 0)
+                shadowPaint.maskFilter = android.graphics.BlurMaskFilter(max(1f, 7f * s * (1.6f - depth)), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                canvas.save()
+                canvas.clipPath(rimPath)
+                canvas.drawPath(p, shadowPaint)
+                canvas.restore()
+            }
+            canvas.save()
+            if (centre[2] < rig.rimZ) canvas.clipPath(rimPath)
+            // Edge first (a silver rim just below the label), then the label.
+            drawDiscLayer(canvas, rig, label, depth, frame.discSpinDeg, rig.radius * 0.02f, left, top, s, paint, edgePaint)
+            drawDiscLayer(canvas, rig, label, depth, frame.discSpinDeg, 0f, left, top, s, paint, null)
+            canvas.restore()
+        }
+
+        if (closing && !lidBehind) drawLidFrame(lid!!, rig, left, top, s, frame.lidOpen)
+        drawDiscRigLed(Offset(left + cw * rig.led[0], top + ch * rig.led[1]), hwSpec, frame)
+    }
+}
+
+/** One face of the disc through the rig camera, cut to a ring (outer edge and centre hole). */
+private fun drawDiscLayer(
+    canvas: AndroidCanvas,
+    rig: DiscRig,
+    label: Bitmap,
+    depth: Float,
+    spinDeg: Float,
+    drop: Float,
+    left: Float,
+    top: Float,
+    s: Float,
+    paint: Paint,
+    solid: Paint?,
+) {
+    val q = FloatArray(8)
+    DiscRigMath.discQuad(rig, depth, spinDeg, drop, q)
+    for (i in 0..3) {
+        q[i * 2] = left + q[i * 2] * s
+        q[i * 2 + 1] = top + q[i * 2 + 1] * s
+    }
+    // The label's central square is the disc.
+    val side = min(label.width, label.height).toFloat()
+    val x0 = (label.width - side) / 2f
+    val y0 = (label.height - side) / 2f
+    val mx = Matrix()
+    if (!mx.setPolyToPoly(floatArrayOf(x0, y0, x0 + side, y0, x0 + side, y0 + side, x0, y0 + side), 0, q, 0, 4)) return
+    canvas.save()
+    canvas.concat(mx)
+    val cx = x0 + side / 2f
+    val cy = y0 + side / 2f
+    val ring = AndroidPath().apply {
+        fillType = AndroidPath.FillType.EVEN_ODD
+        addCircle(cx, cy, side / 2f, AndroidPath.Direction.CW)
+        addCircle(cx, cy, side / 2f * 0.125f, AndroidPath.Direction.CW)
+    }
+    if (solid != null) {
+        canvas.drawPath(ring, solid)
+    } else {
+        canvas.clipPath(ring)
+        canvas.drawBitmap(label, 0f, 0f, paint)
+    }
+    canvas.restore()
+}
+
+private fun DrawScope.drawLidFrame(strip: ImageBitmap, rig: DiscRig, left: Float, top: Float, s: Float, lidOpen: Float) {
+    val count = 7
+    val t = (1f - lidOpen.coerceIn(0f, 1f)) * (count - 1)
+    val i0 = t.toInt().coerceIn(0, count - 1)
+    val i1 = (i0 + 1).coerceAtMost(count - 1)
+    val frac = t - i0
+    val fh = strip.height / count
+    val f = rig.lidFrame
+    val dst = IntOffset((left + f[0] * s).roundToInt(), (top + f[1] * s).roundToInt())
+    val dstSize = IntSize((f[2] * s).roundToInt(), (f[3] * s).roundToInt())
+    fun frame(i: Int, a: Float) = drawImage(strip, srcOffset = IntOffset(0, i * fh), srcSize = IntSize(strip.width, fh), dstOffset = dst, dstSize = dstSize, alpha = a)
+    if (frac < 0.5f) {
+        frame(i0, 1f)
+        if (frac > 0.02f && i1 != i0) frame(i1, frac * 2f * 0.9f)
+    } else {
+        frame(i1, 1f)
+        frame(i0, (1f - frac) * 2f * 0.9f)
+    }
+}
+
+private fun DrawScope.drawDiscRigLed(at: Offset, hwSpec: ConsoleHardwareSpec, frame: ConsoleInsertionFrame) {
+    val glow = frame.ledGlow
+    if (glow <= 0.04f) return
+    drawCircle(
+        brush = androidx.compose.ui.graphics.Brush.radialGradient(
+            0f to hwSpec.ledColor.copy(alpha = 0.9f * glow),
+            0.42f to hwSpec.ledColor.copy(alpha = 0.34f * glow),
+            1f to androidx.compose.ui.graphics.Color.Transparent,
+            center = at,
+            radius = 16.dp.toPx(),
+        ),
+        radius = 16.dp.toPx(),
+        center = at,
+    )
+    drawCircle(color = hwSpec.ledColor.copy(alpha = (0.45f + glow * 0.55f).coerceIn(0f, 1f)), radius = 2.8.dp.toPx(), center = at)
+}

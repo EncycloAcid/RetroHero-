@@ -915,7 +915,16 @@ private fun ConsoleInsertionStageBody(
                     .offset(y = frame.consoleBounceDp.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                when (hwSpec.loaderKind) {
+                // Cartridges and cards go in through the 3D rig of the console's own render.
+                val rigKey = mediaRigKey(hwSpec.systemId)
+                val rig = if (spec.mediaKind.isOpticalDisc) null else MediaRigs.of(rigKey)
+                // Discs go onto the spindle of the console's lid-up render, and the rendered lid swings shut.
+                val discRig = if (spec.mediaKind.isOpticalDisc && hwSpec.loaderKind == ConsoleLoaderKind.DISC_TOP_LID) DiscRigs.of(rigKey) else null
+                if (rig != null) {
+                    RiggedMediaStage(rig, rigKey, spec, hwSpec, textures, frame, Modifier.fillMaxSize())
+                } else if (discRig != null) {
+                    RiggedDiscStage(discRig, spec, hwSpec, textures, frame, Modifier.fillMaxSize())
+                } else when (hwSpec.loaderKind) {
                     ConsoleLoaderKind.CARTRIDGE_FRONT_DECK -> NesPhotoFrontDeckStage(
                         spec = spec,
                         textures = textures,

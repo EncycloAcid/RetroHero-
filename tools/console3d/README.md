@@ -481,3 +481,75 @@ to (236,38)-(964,1462) and scales them to 720x1408. That gives:
 `recipes/gcproj.py` projects the recess through the saved camera. The bay is centred at
 (0.50, 0.625), radii 0.276 of the width and 0.090 of the height. The real power lamp is amber,
 beside POWER on the top: (0.139, 0.507). The stock hue for editions is 246.
+
+## Insertion rigs: cartridges and cards (`rig/`)
+
+The insert animation draws the real media in 3D through the camera of the console's own render,
+so it goes into the actual slot. Nothing is painted over the picture.
+
+1. `rig/run.sh` reruns each console's final render with `RIGSAVE=rig/<id>.blend`.
+   - `kit.render()` then saves the finished scene and `<path>.json` (camera P, w, h), and stops before rendering.
+2. Find the slot with the helpers. Each runs under Blender's python, or `python3` where it only reads images:
+   - `rig/hmap.py X.blend out.png z|y|Y` ray-casts a heightmap of the meshes under `root`.
+   - `rig/hview.py` colours it, with grid labels.
+   - `rig/prof.py hm.png x|y value lo hi` prints a height profile.
+   - `rig/hole.py` finds hole boxes.
+   - `rig/probe.py X.blend objs ox,oy,oz,dx,dy,dz` prints world bounding boxes and ray hits.
+3. `rig/build.py` holds one spec per console. Its fields:
+   - The render and crop.
+   - `k`: centimetres per world unit.
+   - The slot opening point, and the media frame: `TOP`, `BACKUP`, `EDGE_DOWN`, or explicit `V` and `N`.
+   - Media width, thickness and insertion depth, in cm.
+   - The approach path.
+   - Extra clip planes: `clipn`, `clipz`, and `walls`, which are planes through the camera centre.
+   - Whether the media draws in front of or behind the console.
+
+   `python3 rig/build.py check id,id` writes overlays: green is seated, red is the start, cyan is the clip point. `python3 rig/build.py kt` writes `MediaRigs.kt`.
+4. `MediaRigStage.kt` draws it:
+   - The media is a box posed along the path and clipped by the slot planes (Sutherland-Hodgman).
+   - Each face is mapped with `Matrix.setPolyToPoly`.
+   - The thickness is a stack of shell-tinted silhouette slices.
+
+The PC Engine model now has its HuCard slit in the back wall of the card channel at y = 1.0, instead of a hole in the floor. The card drops into the channel and slides back into the slit.
+
+## Insertion rigs: disc lids (`lidr/`, `hooks/lid.py`)
+
+`hooks/lid.py` makes a model's lid swing (`LIDDEG`, negative opens) on a hinge (`LIDHINGE=y:z`, axis along x). It also adds a dark disc well with a spindle and lens under the lid (`LIDBAY`). The lid is picked out in one of three ways:
+
+- `LIDSPLIT` + `LIDRECT`: faces of a mesh inside a rounded rectangle.
+- `LIDOBJ`: whole objects.
+- `LIDGRAB`: objects inside a box.
+
+`LIDNAMES` writes the lid's object names, one per line, for `ONLY=@file`. The Sega CD hook cuts a real well into its shell when `SCDWELL=1`.
+
+`lidr/run.sh saturn|dc|segacd` renders:
+
+- the lid open at -75 degrees, fitted and saved with `CAMSAVE`;
+- the body without the lid;
+- the lid alone at 7 angles from -75 to 0.
+
+All of them use one camera. `lidr/pack.py` crops them alike to 720 wide, giving `console_<id>_open`, `_body` and `_lid` (a strip). It also prints the Kotlin `DiscRig` entries:
+
+- the camera matrix in picture pixels;
+- the spindle seat;
+- the disc radius (6 cm / k);
+- the bay opening and its height;
+- the LED.
+
+`lidr/pack_old.py` does the same for the earlier PS1 and GameCube lid layers.
+
+| Console | Seat (world) | k (cm/unit) | Bay opening | Lid hinge |
+|---|---|---|---|---|
+| Saturn | (0, -0.8, 5.3) | 1.14 | rounded rect x -7.0..6.95, y -7.15..5.55, r 2.5, z 6.0 | y 5.6, z 6.1 |
+| Dreamcast | (0, 0.33, 9.25) | 0.71 | circle r 11.5 at (0, 0.3), z 9.5 | y 12.6, z 11.0 |
+| Sega CD | (14.05, 0.95, 4.3) | 1 | rounded rect x 6.85..21.25, y -6.85..8.75, z 5.05 | y 9.1, z 5.2 |
+| PS1 | (-0.1, 0.1, 5.13) | 1.11 | circle r 7.45, z 4.91 | y 4.75, z 5.0 |
+| GameCube | spindle, 8 cm disc | ~1.65 | the lid split box, z 1.2 (model units) | y 0.80, z 1.29 |
+
+`DiscRigStage.kt` draws the scene in this order:
+
+1. The open render.
+2. The disc, mapped flat through the camera onto its square. It is tilted toward the viewer while held, then lowered onto the spindle, and clipped to the bay opening once it is below the rim.
+3. Once the lid starts to close, the body plus the rendered lid frames.
+
+While the lid is higher than the camera's elevation, it stands behind the disc. Below that, it passes in front of the disc.

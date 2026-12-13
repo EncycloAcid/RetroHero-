@@ -1640,7 +1640,7 @@ private fun maskBitmapToAlphaSilhouette(shellBmp: Bitmap, silhouetteBmp: Bitmap)
 }
 
 /** Samples the real molded plastic shell color from the outer edges of a LaunchBox cartridge PNG. */
-private fun sampleRealCartShellArgb(bmp: Bitmap, fallbackArgb: Int): Int {
+internal fun sampleRealCartShellArgb(bmp: Bitmap, fallbackArgb: Int): Int {
     val w = bmp.width
     val h = bmp.height
     if (w <= 8 || h <= 8) return fallbackArgb
