@@ -86,6 +86,11 @@ internal enum class DecalStyle {
     PS1_BADGE,
     DREAMCAST_SWIRL,
     SWITCH_LOGO,
+    N64_BADGE,
+    SNES_RAINBOW,
+    NES_DOOR_LOGO,
+    GB_BEZEL_STRIPES,
+    DS_3DS_BAR,
     SCREEN_BOOT,
     PORT_LABEL,
     SERIAL_PLATE,
@@ -820,6 +825,79 @@ internal class ConsoleMeshBuilder {
         return pts
     }
 
+    /**
+     * Rotates all vertices, normals, decals, joints, and LEDs created inside [block] about
+     * `(pivotX, pivotY, pivotZ)` by Euler angles `(rotXDeg, rotYDeg, rotZDeg)` (Rz * Ry * Rx).
+     * Enables exact 10° backward-tilted Wii monoliths, -26° Game Boy pills, -60° speaker slots, etc.
+     */
+    fun withTilt(
+        pivotX: Float, pivotY: Float, pivotZ: Float,
+        rotXDeg: Float = 0f, rotYDeg: Float = 0f, rotZDeg: Float = 0f,
+        block: ConsoleMeshBuilder.() -> Unit,
+    ) {
+        val vStart = vx.size
+        val dStart = decals.size
+        val lStart = leds.size
+        val jStart = joints.size
+        block()
+
+        val rx = Math.toRadians(rotXDeg.toDouble()).toFloat()
+        val ry = Math.toRadians(rotYDeg.toDouble()).toFloat()
+        val rz = Math.toRadians(rotZDeg.toDouble()).toFloat()
+        val cx = cos(rx); val sx = sin(rx)
+        val cy = cos(ry); val sy = sin(ry)
+        val cz = cos(rz); val sz = sin(rz)
+        val r00 = cz * cy; val r01 = cz * sy * sx - sz * cx; val r02 = cz * sy * cx + sz * sx
+        val r10 = sz * cy; val r11 = sz * sy * sx + cz * cx; val r12 = sz * sy * cx - cz * sx
+        val r20 = -sy; val r21 = cy * sx; val r22 = cy * cx
+
+        fun rotPt(x: Float, y: Float, z: Float): FloatArray {
+            val dx = x - pivotX; val dy = y - pivotY; val dz = z - pivotZ
+            return floatArrayOf(
+                r00 * dx + r01 * dy + r02 * dz + pivotX,
+                r10 * dx + r11 * dy + r12 * dz + pivotY,
+                r20 * dx + r21 * dy + r22 * dz + pivotZ,
+            )
+        }
+        fun rotDir(x: Float, y: Float, z: Float): FloatArray = floatArrayOf(
+            r00 * x + r01 * y + r02 * z,
+            r10 * x + r11 * y + r12 * z,
+            r20 * x + r21 * y + r22 * z,
+        )
+
+        for (i in vStart until vx.size) {
+            val p = rotPt(vx[i], vy[i], vz[i])
+            vx[i] = p[0]; vy[i] = p[1]; vz[i] = p[2]
+            val n = rotDir(nx[i], ny[i], nz[i])
+            nx[i] = n[0]; ny[i] = n[1]; nz[i] = n[2]
+        }
+        for (i in dStart until decals.size) {
+            val d = decals[i]
+            val p0 = rotPt(d.tlX, d.tlY, d.tlZ)
+            val p1 = rotPt(d.trX, d.trY, d.trZ)
+            val p2 = rotPt(d.brX, d.brY, d.brZ)
+            val p3 = rotPt(d.blX, d.blY, d.blZ)
+            val n = rotDir(d.nx, d.ny, d.nz)
+            decals[i] = d.copy(
+                tlX = p0[0], tlY = p0[1], tlZ = p0[2],
+                trX = p1[0], trY = p1[1], trZ = p1[2],
+                brX = p2[0], brY = p2[1], brZ = p2[2],
+                blX = p3[0], blY = p3[1], blZ = p3[2],
+                nx = n[0], ny = n[1], nz = n[2],
+            )
+        }
+        for (i in lStart until leds.size) {
+            val l = leds[i]
+            val p = rotPt(l.x, l.y, l.z)
+            leds[i] = l.copy(x = p[0], y = p[1], z = p[2])
+        }
+        for (i in jStart until joints.size) {
+            val j = joints[i]
+            val p = rotPt(j.pivotX, j.pivotY, j.pivotZ)
+            joints[i] = j.copy(pivotX = p[0], pivotY = p[1], pivotZ = p[2])
+        }
+    }
+
     /** Finalizes, centers at the origin, and normalizes to a crisp 1.0 unit radius studio scale. */
     fun build(
         defaultElevationDeg: Float = 22f,
@@ -912,6 +990,7 @@ private class FloatList(cap: Int) {
         arr[size++] = v
     }
     operator fun get(i: Int) = arr[i]
+    operator fun set(i: Int, v: Float) { arr[i] = v }
     fun toArray(): FloatArray = arr.copyOf(size)
 }
 
@@ -1538,26 +1617,121 @@ private object DecalCache {
                 c.drawText("GAMECUBE", w * 0.5f, h * 0.62f, tp)
             }
             DecalStyle.PS1_BADGE -> {
-                // Iconic 4-color retro PlayStation emblem silhouette
+                // Iconic 4-color retro PlayStation P/S emblem + PlayStation wordmark below!
                 p.color = 0xFFD92B2B.toInt()
-                c.drawRoundRect(RectF(w * 0.42f, h * 0.14f, w * 0.56f, h * 0.84f), 8f, 8f, p)
+                c.drawRoundRect(RectF(w * 0.43f, h * 0.10f, w * 0.56f, h * 0.66f), 7f, 7f, p)
                 p.color = 0xFFF2C12E.toInt()
-                c.drawRoundRect(RectF(w * 0.52f, h * 0.24f, w * 0.74f, h * 0.56f), 14f, 14f, p)
+                c.drawRoundRect(RectF(w * 0.52f, h * 0.16f, w * 0.72f, h * 0.44f), 12f, 12f, p)
                 p.color = 0xFF1F9D73.toInt()
-                c.drawRoundRect(RectF(w * 0.16f, h * 0.58f, w * 0.48f, h * 0.76f), 12f, 12f, p)
+                c.drawRoundRect(RectF(w * 0.18f, h * 0.45f, w * 0.48f, h * 0.62f), 10f, 10f, p)
                 p.color = 0xFF2864CC.toInt()
-                c.drawRoundRect(RectF(w * 0.52f, h * 0.62f, w * 0.84f, h * 0.78f), 12f, 12f, p)
+                c.drawRoundRect(RectF(w * 0.52f, h * 0.48f, w * 0.82f, h * 0.63f), 10f, 10f, p)
+                tp.color = 0xFF262830.toInt()
+                tp.textSize = 27f
+                tp.letterSpacing = 0.02f
+                c.drawText("PlayStation", w * 0.5f, h * 0.86f, tp)
             }
             DecalStyle.DREAMCAST_SWIRL -> {
                 p.style = Paint.Style.STROKE
                 p.strokeCap = Paint.Cap.ROUND
                 p.color = d.accentArgb
-                p.strokeWidth = 14f
-                c.drawArc(RectF(34f, 34f, w - 34f, h - 34f), 18f, 290f, false, p)
-                p.strokeWidth = 11f
-                c.drawArc(RectF(62f, 62f, w - 62f, h - 62f), 40f, 260f, false, p)
-                p.strokeWidth = 8f
-                c.drawArc(RectF(86f, 86f, w - 86f, h - 86f), 60f, 210f, false, p)
+                p.strokeWidth = 12f
+                c.drawArc(RectF(42f, 20f, w - 42f, h - 72f), 18f, 290f, false, p)
+                p.strokeWidth = 9f
+                c.drawArc(RectF(66f, 44f, w - 66f, h - 96f), 40f, 260f, false, p)
+                p.strokeWidth = 7f
+                c.drawArc(RectF(88f, 66f, w - 88f, h - 118f), 60f, 210f, false, p)
+                p.style = Paint.Style.FILL
+                tp.color = 0xFF3E4048.toInt()
+                tp.textSize = 26f
+                c.drawText("Dreamcast", w * 0.5f, h * 0.88f, tp)
+            }
+            DecalStyle.N64_BADGE -> {
+                // Glossy black trapezoidal NINTENDO 64 front nose badge + 4-color 3D N cube!
+                p.color = 0xFF0E1015.toInt()
+                val trap = android.graphics.Path().apply {
+                    moveTo(w * 0.05f, h * 0.06f)
+                    lineTo(w * 0.95f, h * 0.06f)
+                    lineTo(w * 0.84f, h * 0.94f)
+                    lineTo(w * 0.16f, h * 0.94f)
+                    close()
+                }
+                c.drawPath(trap, p)
+                tp.color = 0xFFF2F4FA.toInt()
+                tp.textSize = 26f
+                tp.letterSpacing = 0.08f
+                c.drawText("NINTENDO 64", w * 0.5f, h * 0.36f, tp)
+                // 4-color 3D N cube emblem
+                p.color = 0xFF1FA64B.toInt()
+                c.drawRect(w * 0.36f, h * 0.46f, w * 0.44f, h * 0.84f, p)
+                p.color = 0xFF2260D8.toInt()
+                c.drawRect(w * 0.56f, h * 0.46f, w * 0.64f, h * 0.84f, p)
+                p.color = 0xFFE53228.toInt()
+                val diag = android.graphics.Path().apply {
+                    moveTo(w * 0.42f, h * 0.46f); lineTo(w * 0.50f, h * 0.46f)
+                    lineTo(w * 0.58f, h * 0.84f); lineTo(w * 0.50f, h * 0.84f); close()
+                }
+                c.drawPath(diag, p)
+                p.color = 0xFFF2C222.toInt()
+                c.drawRect(w * 0.44f, h * 0.44f, w * 0.56f, h * 0.52f, p)
+            }
+            DecalStyle.SNES_RAINBOW -> {
+                // Iconic PAL SNES / Super Famicom 4-color diagonal ovals + SUPER NINTENDO wordmark
+                val cols = intArrayOf(0xFFE02828.toInt(), 0xFFF2C422.toInt(), 0xFF2858D8.toInt(), 0xFF209E4E.toInt())
+                c.save()
+                c.rotate(-22f, w * 0.18f, h * 0.50f)
+                for (i in 0..3) {
+                    p.color = cols[i]
+                    val ox = w * (0.07f + i * 0.065f)
+                    c.drawOval(RectF(ox, h * 0.24f, ox + w * 0.055f, h * 0.76f), p)
+                }
+                c.restore()
+                tp.textAlign = Paint.Align.LEFT
+                tp.color = 0xFF3E3D46.toInt()
+                tp.textSize = 24f
+                tp.letterSpacing = 0.03f
+                c.drawText("SUPER NINTENDO", w * 0.32f, h * 0.52f, tp)
+                tp.textSize = 13f
+                tp.letterSpacing = 0.06f
+                c.drawText("ENTERTAINMENT SYSTEM", w * 0.32f, h * 0.76f, tp)
+                tp.textAlign = Paint.Align.CENTER
+            }
+            DecalStyle.NES_DOOR_LOGO -> {
+                // Authentic left-aligned red NES-001 cartridge door typography
+                tp.textAlign = Paint.Align.LEFT
+                tp.color = 0xFFC82230.toInt()
+                tp.textSize = 42f
+                c.drawText("Nintendo", w * 0.06f, h * 0.52f, tp)
+                tp.textSize = 18f
+                tp.letterSpacing = 0.07f
+                c.drawText("ENTERTAINMENT SYSTEM", w * 0.06f, h * 0.80f, tp)
+                tp.textAlign = Paint.Align.CENTER
+            }
+            DecalStyle.GB_BEZEL_STRIPES -> {
+                // Authentic DMG-01 magenta + navy twin bezel stripes & DOT MATRIX header
+                p.color = 0xFF9A1E60.toInt()
+                c.drawRect(w * 0.03f, h * 0.24f, w * 0.28f, h * 0.38f, p)
+                c.drawRect(w * 0.82f, h * 0.24f, w * 0.97f, h * 0.38f, p)
+                p.color = 0xFF282B7E.toInt()
+                c.drawRect(w * 0.03f, h * 0.54f, w * 0.28f, h * 0.68f, p)
+                c.drawRect(w * 0.82f, h * 0.54f, w * 0.97f, h * 0.68f, p)
+                tp.color = 0xFFE6E6EC.toInt()
+                tp.textSize = 14f
+                tp.letterSpacing = 0.05f
+                c.drawText("DOT MATRIX WITH STEREO SOUND", w * 0.55f, h * 0.62f, tp)
+            }
+            DecalStyle.DS_3DS_BAR -> {
+                // Authentic Nintendo 3DS glossy SELECT · HOME · START bottom bar
+                p.color = 0xFF107A92.toInt()
+                c.drawRoundRect(RectF(6f, 10f, w - 6f, h - 10f), 16f, 16f, p)
+                p.color = 0x44FFFFFF
+                c.drawRect(w * 0.33f, 14f, w * 0.34f, h - 14f, p)
+                c.drawRect(w * 0.66f, 14f, w * 0.67f, h - 14f, p)
+                tp.color = 0xFFEAF6FA.toInt()
+                tp.textSize = 24f
+                c.drawText("SELECT", w * 0.17f, h * 0.62f, tp)
+                c.drawText("HOME", w * 0.50f, h * 0.62f, tp)
+                c.drawText("START", w * 0.83f, h * 0.62f, tp)
             }
             DecalStyle.SWITCH_LOGO -> {
                 p.color = 0x38FFFFFF
