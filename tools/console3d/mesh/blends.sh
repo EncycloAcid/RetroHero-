@@ -26,7 +26,7 @@ cdi) S cdi GLTF=../sf/models/cdi/scene.gltf UNIT=100 LENS=50 NOFLOOR=1 FRONT=300
 pc98) S pc98 GLTF=../sf/models/pc98/scene.gltf UNIT=0.4 HIDEOUT=-60:60:-15:85:-5:32 LENS=50 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORLD=0.5 CAM=-30,35,140 ;;
 x68000) S x68000 GLTF=../sf/models/x68/scene.gltf UNIT=87 LENS=50 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORLD=0.5 CAM=-30,25,160 ;;
 gw) S gw GLTF=../sf/models/gw_o/scene.gltf UNIT=4.2 HIDE=prop_ PYHOOK=hooks/pca.py PCABODY=framework_lambert3_0 PCAFACE=0,1,0.5 PCAUP=0,-0.5,1 LENS=50 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORLD=0.5 CAM=-30,40,90 ;;
-zxspectrum) S zxspectrum GLTF=../sf/models/zx48/scene.gltf UNIT=2.54 LENS=50 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORLD=0.5 CAM=-30,35,110 ;;
+zxspectrum) SCRIPT=proc/zxspectrum.py S zxspectrum ;;
 atarist) S atarist GLTF=../sf/models/ste/scene.gltf UNIT=0.092 PYHOOK=hooks/pca.py PCABODY=* PCAFACE=0,0,1 PCAUP=0,1,0 LENS=50 NOFLOOR=1 FRONT=300 SWEEP=1.2 WORLD=0.5 CAM=-30,35,140 ;;
 proc2) for p in 3do atari5200 odyssey2 pcfx supervision pokemini; do SCRIPT=proc/$p.py S $p; done ;;
 esac

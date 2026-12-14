@@ -606,7 +606,6 @@ All of these are CC BY 4.0 on Sketchfab. Each is cut down to the console itself
 | Amiga 500 | `amiga` | "Commodore Amiga 500 \|\| Computer" | dark_igorek | 9c21f636edd44371ac81ce1c3ff6c987 |
 | Philips CD-i 450 | `cdi` | "Philips CD-i 450 (Low Poly)" | jappawakka | 3186b09a0d67448b957ce7958300c4c6 |
 | Channel F System II | `channelf` | "Fairchild CHANNEL F Sytem II" | denisstephane | 065f8fdd4a7a434baaa7e6026936e9d3 |
-| ZX Spectrum 48K | `zxspectrum` | "ZX Spectrum 48K" | MaaB | a657d72420c44e0b8402179e6d061182 |
 | Amstrad CPC 6128 | `amstradcpc` | "AMSTRAD CPC 6128" | denisstephane | 877bbe563043437b9db029bf867ed0f0 |
 | Atari 1040 STE | `atarist` | "Atari 1040 STe" | comPVter | 97ee081591da4cba96cd9b8849b53c73 |
 | Sharp X68000 | `x68000` | "Sharp X68000" | hendanagugar | 6f3785f6d89b4907a1830d4ec921cbcd |
@@ -618,8 +617,9 @@ Notes:
   - The Game & Watch and the Atari STE use it.
   - `PCAFACE` and `PCAUP` hint which way the face and the top edge point.
 - **`install.py`'s `LIFT`** raises the black level of sources whose black plastic baked as pure black: the Vectrex, Channel F and ZX Spectrum.
+- **`export.py`'s `JOIN=1`** joins a scan that arrives in many chunks into one mesh before decimating, so the chunks are not decimated separately. The Atari STE (a 3.2M-vertex scan) needs it.
 
-### Built from scratch: 3DO, Atari 5200, Odyssey², PC-FX, Supervision, Pokémon mini
+### Built from scratch: 3DO, Atari 5200, Odyssey², PC-FX, Supervision, Pokémon mini, ZX Spectrum
 
 These are `proc/3do.py`, `proc/atari5200.py`, `proc/odyssey2.py`, `proc/pcfx.py`, `proc/supervision.py` and `proc/pokemini.py`.
 - They are modelled from Evan-Amos's public-domain photos on Wikimedia Commons:
@@ -629,4 +629,5 @@ These are `proc/3do.py`, `proc/atari5200.py`, `proc/odyssey2.py`, `proc/pcfx.py`
   - PC-FX-Console-Set
   - Watara-Supervision-Tilted
 - The Pokémon mini is modelled from the Commons photo PokemonMini.JPG.
-- Build them with `mesh/blends.sh proc2`.
+- The ZX Spectrum 48K (`proc/zxspectrum.py`) is built from its published size (233 x 144 x 30 mm) and keyboard layout. The downloadable scan's rubber keys fell apart when decimated.
+- Build them with `mesh/blends.sh proc2` and `mesh/blends.sh zxspectrum`.

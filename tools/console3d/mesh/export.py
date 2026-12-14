@@ -133,9 +133,24 @@ if os.environ.get('BUDGET') == 'sqrt' and tri_hi > TRIS:
     print('sqrt budget k', round(lo_k, 2))
 if os.environ.get('COUNTONLY'): sys.exit(0)
 print('HI tris', tri_hi, 'ratio', round(ratio, 4))
+lo_list = hi_parts
+if os.environ.get('JOIN') == '1':
+    # scans split into many chunks: weld them into one surface so decimation doesn't tear the seams
+    _js = [new_obj('J_' + src, lo_src[id(o)].copy()) for o, pid, src in hi_parts if pid == 0]
+    bpy.ops.object.select_all(action='DESELECT')
+    for j in _js: j.select_set(True)
+    bpy.context.view_layer.objects.active = _js[0]; bpy.ops.object.join()
+    J = bpy.context.view_layer.objects.active
+    _bb = np.array([v.co[:] for v in J.data.vertices]); _sz = float((_bb.max(0) - _bb.min(0)).max())
+    bm = bmesh.new(); bm.from_mesh(J.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=_sz * 2e-4); bm.to_mesh(J.data); bm.free()
+    _jm = J.data; bpy.data.objects.remove(J)
+    _jo = type('JoinedPart', (), {'data': _jm})()
+    lo_src[id(_jo)] = _jm
+    lo_list = [(_jo, 0, 'joined')] + [t for t in hi_parts if t[1] != 0]
+    print('JOIN', len(_js), 'chunks ->', len(_jm.polygons), 'faces', flush=True)
 lo_objs = []
 all_mats = []
-for o, pid, src in hi_parts:
+for o, pid, src in lo_list:
     if src.startswith('decal') and len(o.data.polygons) <= 2: continue     # printed decal planes: bake only
     me = lo_src[id(o)]; lo = new_obj('LO_' + src, me)
     bpy.context.view_layer.objects.active = lo
