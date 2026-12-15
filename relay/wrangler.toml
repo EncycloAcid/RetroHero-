@@ -1,0 +1,13 @@
+# RetroHero link relay: pairs two phones by room code so link-cable play works across the internet.
+# Deploy with `npx wrangler deploy` (or the "Deploy link relay" GitHub workflow).
+name = "retrohero-relay"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "LinkRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LinkRoom"]

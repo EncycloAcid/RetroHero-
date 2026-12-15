@@ -79,6 +79,7 @@ jobs:
 
       - name: Build Debug & Release APKs
         env:
+          RH_LINK_RELAY: ${{ vars.RH_LINK_RELAY }}
           RETROHERO_STORE_PASSWORD: ${{ secrets.RETROHERO_STORE_PASSWORD }}
           RETROHERO_KEY_ALIAS: ${{ secrets.RETROHERO_KEY_ALIAS }}
           RETROHERO_KEY_PASSWORD: ${{ secrets.RETROHERO_KEY_PASSWORD }}

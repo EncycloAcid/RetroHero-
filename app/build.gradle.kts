@@ -47,6 +47,10 @@ android {
         targetSdk = 36
         versionCode = resolvedVersion.first
         versionName = resolvedVersion.second
+        // The internet link relay every copy of this build uses by default (set the RH_LINK_RELAY
+        // repository variable on GitHub once the relay is deployed). Players can still change it.
+        val linkRelay = (System.getenv("RH_LINK_RELAY") ?: "").trim().replace("\"", "")
+        buildConfigField("String", "LINK_RELAY", "\"$linkRelay\"")
 
         externalNativeBuild {
             cmake {
