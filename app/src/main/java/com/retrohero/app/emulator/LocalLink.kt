@@ -244,14 +244,14 @@ class LocalLink(
 
     private fun linked(sock: Socket, otherPlayer: String, otherGame: String, host: Boolean) {
         peer = sock
-        if (family == LinkFamily.GBA) {
-            LinkProtocol.gpspLink.forEach { (k, v) -> core.setOption(k, v) }
+        if (family.usesNetpacket) {
+            if (family == LinkFamily.GBA) LinkProtocol.gpspLink.forEach { (k, v) -> core.setOption(k, v) }
             core.lock(true)
             core.attach(sock, host)
         }
         _state.value = LinkState.Linked(otherPlayer.ifBlank { "Friend" }, otherGame, host)
         watchJob = scope.launch(Dispatchers.IO) {
-            if (family == LinkFamily.GBA) {
+            if (family.usesNetpacket) {
                 // The core owns the connection; watch its status.
                 delay(1500)
                 while (isActive && core.status() != 2) delay(500)
@@ -282,7 +282,7 @@ class LocalLink(
         unregister()
         runCatching { server?.close() }
         server = null
-        if (family == LinkFamily.GBA) core.detach()
+        if (family.usesNetpacket) core.detach()
         else LinkProtocol.gambatteOff.forEach { (k, v) -> core.setOption(k, v) }
         core.lock(false)
         runCatching { peer?.close() }

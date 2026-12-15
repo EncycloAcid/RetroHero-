@@ -4944,7 +4944,7 @@ class EmulatorActivity : ComponentActivity() {
         val rooms by link.rooms.collectAsState()
         // GBA linking needs a core with the netpacket interface (gpSP); GB/GBC needs Gambatte.
         val needsCore = activeCoreId != link.family.coreId ||
-            (link.family == LinkFamily.GBA && !NativeBridge.linkSupported())
+            (link.family.usesNetpacket && !NativeBridge.linkSupported())
         LaunchedEffect(state) {
             if (state is LinkState.Linked) {
                 // Both phones must run at real speed.

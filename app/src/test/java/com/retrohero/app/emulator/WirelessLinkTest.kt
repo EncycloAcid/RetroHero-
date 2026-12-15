@@ -97,6 +97,23 @@ class WirelessLinkTest {
         assertTrue(guestCore.detached > 0 && !guestCore.locked)
     }
 
+    @Test fun dsUsesTheSameSocketHandoffWithoutGbaOptions() {
+        val hostCore = FakeCore(); val guestCore = FakeCore()
+        val host = session(LinkFamily.DS, "Lucas", hostCore)
+        val guest = session(LinkFamily.DS, "Dawn", guestCore)
+        host.host()
+        waitFor("room") { host.roomPort > 0 }
+        guest.joinAddress("127.0.0.1", host.roomPort)
+        waitFor("attached") { hostCore.attached != null && guestCore.attached != null }
+        assertEquals(true, hostCore.attached!!.second)
+        assertEquals(false, guestCore.attached!!.second)
+        assertTrue(hostCore.locked && guestCore.locked)
+        assertNull(hostCore.options["gpsp_serial"])
+        assertNull(hostCore.options["gambatte_gb_link_mode"])
+        guest.leave(); host.leave()
+        waitFor("released") { hostCore.detached > 0 && guestCore.detached > 0 }
+    }
+
     @Test fun differentHandheldsAreTurnedAway() {
         val host = session(LinkFamily.GBA, "May", FakeCore())
         val guest = session(LinkFamily.GB, "Red", FakeCore())
@@ -117,6 +134,8 @@ class WirelessLinkTest {
         assertNull(LinkProtocol.parseAddress("192.168.1.300:41234"))
         assertEquals(LinkFamily.GB, LinkFamily.forSystem("gbc"))
         assertNull(LinkFamily.forSystem("nes"))
+        assertEquals(LinkFamily.DS, LinkFamily.forSystem("nds"))
+        assertTrue(LinkFamily.DS.usesNetpacket && LinkFamily.GBA.usesNetpacket && !LinkFamily.GB.usesNetpacket)
         val hello = LinkProtocol.Hello("gba", "Brendan", "Pokémon Emerald")
         assertEquals(hello, LinkProtocol.decodeHello(LinkProtocol.encode(hello)))
         assertEquals(false, LinkProtocol.answer(LinkFamily.GBA, "May", "", 0, hello.copy(version = 0)).ok)

@@ -205,7 +205,7 @@ fun WirelessPanel(
                 InfoCard(
                     icon = Icons.Rounded.SportsEsports,
                     title = "Now go to the game's link room",
-                    body = "In Pokémon, that's the Cable Club or the Union Room upstairs in a Pokémon Center. " +
+                    body = family.tip + " " +
                         "Fast-forward, rewind and loading save states are off while linked so both games stay in step.",
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

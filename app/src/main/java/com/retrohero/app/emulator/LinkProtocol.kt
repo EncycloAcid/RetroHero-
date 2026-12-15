@@ -18,14 +18,36 @@ import java.io.OutputStream
  * This file holds the pure parts: which family a game links in, the handshake lines, and the
  * core options for each role.
  */
-enum class LinkFamily(val id: String, val label: String, val coreId: String, val coreName: String) {
-    GB("gb", "Game Boy & Game Boy Color", "gambatte", "Gambatte"),
-    GBA("gba", "Game Boy Advance", "gpsp", "gpSP");
+enum class LinkFamily(
+    val id: String,
+    val label: String,
+    val coreId: String,
+    val coreName: String,
+    /** The core sends its own packets through the app (libretro netpacket) rather than its own socket. */
+    val usesNetpacket: Boolean,
+    /** Where to go in a game once linked. */
+    val tip: String,
+) {
+    GB(
+        "gb", "Game Boy & Game Boy Color", "gambatte", "Gambatte", false,
+        "In Pokémon, that's the Cable Club upstairs in a Pokémon Center.",
+    ),
+    GBA(
+        "gba", "Game Boy Advance", "gpsp", "gpSP", true,
+        "In Pokémon, that's the Cable Club or the Union Room upstairs in a Pokémon Center.",
+    ),
+    /** Nintendo DS local wireless (DS Wireless Play), through melonDS DS's LAN multiplayer. */
+    DS(
+        "ds", "Nintendo DS", "melondsds", "melonDS DS", true,
+        "Pick the game's DS Wireless or multiplayer mode, like the Union Room in a Pokémon Center " +
+            "or Multiplayer in Mario Kart DS. One player hosts in the game, the other joins.",
+    );
 
     companion object {
         fun forSystem(systemId: String): LinkFamily? = when (systemId) {
             "gb", "gbc" -> GB
             "gba" -> GBA
+            "nds" -> DS
             else -> null
         }
 
