@@ -168,6 +168,19 @@ internal class ConsoleMesh3d(
 ) {
     val vertexCount: Int get() = vx.size
     val triCount: Int get() = triA.size
+
+    /** Each vertex's articulated part (a vertex belongs to one part only). Worked out once. */
+    val vertexPart: IntArray by lazy {
+        val out = IntArray(vertexCount)
+        for (t in 0 until triCount) {
+            val p = triPart[t]
+            if (p != PART_BODY) { out[triA[t]] = p; out[triB[t]] = p; out[triC[t]] = p }
+        }
+        out
+    }
+
+    /** A power LED that pulses: the only thing that changes while the view itself is still. */
+    val hasPulsingLed: Boolean by lazy { leds.isNotEmpty() || materials.any { it.role == MaterialRole.LED } }
 }
 
 /**
@@ -1216,12 +1229,32 @@ private class IntList(cap: Int) {
 // Per-Pixel Phong + PBR Studio Z-Buffer Rasterizer
 // =================================================================================================
 
-internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
+/**
+ * [buffers] output bitmaps are used in turn, so a frame being drawn never writes into the one the
+ * screen may still be showing (3 when rendering off the UI thread).
+ */
+internal class Console3dRenderer(val width: Int = 460, val height: Int = 460, buffers: Int = 1) {
     private val pixels = IntArray(width * height)
     private val aaPixels = IntArray(width * height)
     private val zBuf = FloatArray(width * height)
-    val bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    private val bmpCanvas = AndroidCanvas(bitmap)
+    // Deferred shading: the visible triangle per pixel (index + 1, negative when drawn flipped) and
+    // its first two barycentric weights, so each pixel is lit once however many triangles overlap it.
+    private val triBuf = IntArray(width * height)
+    private val bl0 = FloatArray(width * height)
+    private val bl1 = FloatArray(width * height)
+    private var triRow0 = IntArray(0)
+    private var triRow1 = IntArray(0)
+    private val outputs = Array(buffers.coerceAtLeast(1)) { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888) }
+    private val outputCanvases = Array(outputs.size) { AndroidCanvas(outputs[it]) }
+    private var outIndex = 0
+    companion object {
+        /** Frames drawn by every renderer since start-up (tests check that still views stop drawing). */
+        val framesDrawn = java.util.concurrent.atomic.AtomicLong()
+    }
+
+    /** The bitmap the last [render] drew. */
+    val bitmap: Bitmap get() = outputs[outIndex]
+    private val bmpCanvas: AndroidCanvas get() = outputCanvases[outIndex]
     private val polyMatrix = Matrix()
     private val decalPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val ledPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1257,6 +1290,10 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
     private var matCoat = FloatArray(32)
     private var matEmit = FloatArray(32)
     private var matAlpha = FloatArray(32)
+    private var matSpec = FloatArray(32)
+    private var matDiffuse = FloatArray(32)
+    private var matEnvW = FloatArray(32)
+    private var matSoftbox = FloatArray(32)
 
     // Pre-computed per-part articulated joint matrices (up to 6 parts)
     private val jActive = BooleanArray(6)
@@ -1276,8 +1313,11 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         ledPulse: Float,
         floorShadow: Boolean,
     ): Bitmap {
+        outIndex = (outIndex + 1) % outputs.size
+        framesDrawn.incrementAndGet()
         pixels.fill(0)
         zBuf.fill(-1e9f)
+        triBuf.fill(0)
         doubleSided = mesh.doubleSided
 
         val vc = mesh.vertexCount
@@ -1293,6 +1333,7 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
             matR = FloatArray(mc); matG = FloatArray(mc); matB = FloatArray(mc)
             matRough = FloatArray(mc); matMetal = FloatArray(mc)
             matCoat = FloatArray(mc); matEmit = FloatArray(mc); matAlpha = FloatArray(mc)
+            matSpec = FloatArray(mc); matDiffuse = FloatArray(mc); matEnvW = FloatArray(mc); matSoftbox = FloatArray(mc)
         }
         val isTranslucent = edition?.translucent == true
         val edArgb = edition?.shell?.toInt()
@@ -1344,6 +1385,11 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
             matCoat[i] = coat
             matEmit[i] = emit
             matAlpha[i] = alpha
+            val smooth = 1f - rough
+            matSpec[i] = smooth * (0.42f + 0.58f * metal) + coat * 0.44f
+            matDiffuse[i] = 1f - metal * 0.58f
+            matEnvW[i] = metal * 0.62f + coat * 0.30f + smooth * smooth * 0.16f
+            matSoftbox[i] = 0.40f + smooth * 0.60f
         }
 
         // Prepare articulated joints
@@ -1419,48 +1465,80 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
             out[0] = x1; out[1] = y2; out[2] = z2
         }
 
-        // First assign each vertex its part from triangles (vertices belong exclusively to one part)
-        val vPart = IntArray(vc)
+        val vPart = mesh.vertexPart
         val tc = mesh.triCount
-        for (t in 0 until tc) {
-            val p = mesh.triPart[t]
-            if (p != PART_BODY) {
-                vPart[mesh.triA[t]] = p
-                vPart[mesh.triB[t]] = p
-                vPart[mesh.triC[t]] = p
-            }
-        }
 
         val tmp = FloatArray(3)
         var minScreenX = width.toFloat(); var maxScreenX = 0f
         var maxScreenY = 0f
+        val mvx = mesh.vx; val mvy = mesh.vy; val mvz = mesh.vz
+        val mnx = mesh.nx; val mny = mesh.ny; val mnz = mesh.nz
+        val fx = focal
         for (i in 0 until vc) {
             val p = vPart[i]
-            xformPoint(mesh.vx[i], mesh.vy[i], mesh.vz[i], p, tmp)
-            val wx = tmp[0]; val wy = tmp[1]; val wz = tmp[2]
-            tx[i] = wx; ty[i] = wy; tz[i] = wz
+            var px0 = mvx[i]; var py0 = mvy[i]; var pz0 = mvz[i]
+            var nx0 = mnx[i]; var ny0 = mny[i]; var nz0 = mnz[i]
+            if (p in 0..5 && jActive[p]) {
+                val dx = px0 - jPivX[p]; val dy = py0 - jPivY[p]; val dz = pz0 - jPivZ[p]
+                px0 = jR00[p] * dx + jR01[p] * dy + jR02[p] * dz + jPivX[p] + jTrX[p]
+                py0 = jR10[p] * dx + jR11[p] * dy + jR12[p] * dz + jPivY[p] + jTrY[p]
+                pz0 = jR20[p] * dx + jR21[p] * dy + jR22[p] * dz + jPivZ[p] + jTrZ[p]
+                val ax = nx0; val ay = ny0; val az = nz0
+                nx0 = jR00[p] * ax + jR01[p] * ay + jR02[p] * az
+                ny0 = jR10[p] * ax + jR11[p] * ay + jR12[p] * az
+                nz0 = jR20[p] * ax + jR21[p] * ay + jR22[p] * az
+            }
+            // Yaw around Y, then pitch around X (positive pitch looks down onto the top)
+            val x1 = px0 * cosY + pz0 * sinY
+            val z1 = -px0 * sinY + pz0 * cosY
+            val wy = py0 * cosP - z1 * sinP
+            val wz = py0 * sinP + z1 * cosP
+            tx[i] = x1; ty[i] = wy; tz[i] = wz
             val invDepth = 1f / (camDist - wz).coerceAtLeast(0.45f)
             iw[i] = invDepth
-            val px = halfW + wx * focal * invDepth
-            val py = halfH - wy * focal * invDepth
+            val px = halfW + x1 * fx * invDepth
+            val py = halfH - wy * fx * invDepth
             sx[i] = px; sy[i] = py
             if (p != PART_INTERNAL_PCB) {
                 if (px < minScreenX) minScreenX = px
                 if (px > maxScreenX) maxScreenX = px
                 if (py > maxScreenY) maxScreenY = py
             }
-            xformNormal(mesh.nx[i], mesh.ny[i], mesh.nz[i], p, tmp)
-            tnx[i] = tmp[0]; tny[i] = tmp[1]; tnz[i] = tmp[2]
+            val n1 = -nx0 * sinY + nz0 * cosY
+            tnx[i] = nx0 * cosY + nz0 * sinY
+            tny[i] = ny0 * cosP - n1 * sinP
+            tnz[i] = ny0 * sinP + n1 * cosP
         }
 
-        // Pass 1: Opaque triangles (including internal 3D PCB only when edition is translucent!)
+        // Pass 1: Opaque triangles (including internal 3D PCB only when edition is translucent!).
+        // Depth and triangle id first, then light each visible pixel once; both split into screen
+        // bands across the CPU cores.
+        val triPart = mesh.triPart; val triMat = mesh.triMat
+        val ta = mesh.triA; val tb = mesh.triB; val tcc = mesh.triC
+        // Each triangle's screen rows, worked out once (-1: skipped or facing away), so a band only
+        // touches the triangles that cross it.
+        if (triRow0.size < tc) { triRow0 = IntArray(tc); triRow1 = IntArray(tc) }
+        val row0 = triRow0; val row1 = triRow1
         for (t in 0 until tc) {
-            val part = mesh.triPart[t]
-            if (part == PART_INTERNAL_PCB && !isTranslucent) continue
-            val m = mesh.triMat[t]
-            if (matAlpha[m] < 0.99f) continue
-            rasterizeTriangle(mesh.triA[t], mesh.triB[t], mesh.triC[t], m, mesh.ao, alphaBlend = false)
+            row0[t] = -1
+            if (triPart[t] == PART_INTERNAL_PCB && !isTranslucent) continue
+            if (matAlpha[triMat[t]] < 0.99f) continue
+            val i0 = ta[t]; val i1 = tb[t]; val i2 = tcc[t]
+            val x0 = sx[i0]; val y0 = sy[i0]; val y1 = sy[i1]; val y2 = sy[i2]
+            if (!doubleSided && (sx[i1] - x0) * (y2 - y0) - (y1 - y0) * (sx[i2] - x0) >= -0.05f) continue
+            val r0 = max(0, min(y0, min(y1, y2)).toInt())
+            val r1 = min(height - 1, max(y0, max(y1, y2)).toInt() + 1)
+            if (r0 > r1) continue
+            row0[t] = r0; row1[t] = r1
         }
+        RenderBands.run(height) { y0, y1 ->
+            for (t in 0 until tc) {
+                val r0 = row0[t]
+                if (r0 < 0 || r0 >= y1 || row1[t] < y0) continue
+                rasterizeDepth(t, ta[t], tb[t], tcc[t], false, y0, y1)
+            }
+        }
+        RenderBands.run(height) { y0, y1 -> shadeVisible(mesh, y0, y1) }
 
         // Pass 2: Translucent shell pass over the opaque internal PCB & hardware!
         if (isTranslucent) {
@@ -1475,11 +1553,12 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         // (real scanned meshes carry their own ray-traced occlusion; screen-space AO only adds false
         //  shadows on their sloped, finely tessellated surfaces)
         if (!isTranslucent && mesh.texture == null) {
-            applyDepthContactAO()
+            RenderBands.run(height) { y0, y1 -> applyDepthContactAO(y0, y1) }
         }
 
         // Contrast-adaptive interior + outer silhouette anti-aliasing pass
-        smoothAliasedEdges()
+        System.arraycopy(pixels, 0, aaPixels, 0, pixels.size)
+        RenderBands.run(height) { y0, y1 -> smoothAliasedEdges(y0, y1) }
 
         bitmap.setPixels(aaPixels, 0, width, 0, 0, width, height)
 
@@ -1550,6 +1629,194 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         texKey = key
     }
 
+    /**
+     * Depth pass for one opaque triangle, limited to screen rows [yStart, yEnd): keeps the nearest
+     * triangle per pixel and its barycentric weights for [shadeVisible].
+     */
+    private fun rasterizeDepth(t: Int, i0: Int, i1: Int, i2: Int, flip: Boolean, yStart: Int, yEnd: Int) {
+        val x0 = sx[i0]; val y0 = sy[i0]
+        val x1 = sx[i1]; val y1 = sy[i1]
+        val x2 = sx[i2]; val y2 = sy[i2]
+        val minY = max(yStart, min(y0, min(y1, y2)).toInt())
+        val maxY = min(yEnd - 1, max(y0, max(y1, y2)).toInt() + 1)
+        if (minY > maxY) return
+
+        // Screen-space signed area (CCW in Y-up becomes CW in Y-down screen space => area < 0 is front-facing)
+        val area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0)
+        if (area >= -0.05f) {
+            // Real scanned models are not always wound consistently: draw their back faces too,
+            // lit from the side the camera sees.
+            if (doubleSided && !flip && area > 0.05f) rasterizeDepth(t, i0, i2, i1, true, yStart, yEnd)
+            return // Backface cull!
+        }
+        val minX = max(0, min(x0, min(x1, x2)).toInt())
+        val maxX = min(width - 1, max(x0, max(x1, x2)).toInt() + 1)
+        if (minX > maxX) return
+
+        val invArea = 1f / area
+        val z0 = tz[i0]; val z1 = tz[i1]; val z2 = tz[i2]
+        val a12 = y1 - y2; val a20 = y2 - y0; val a01 = y0 - y1
+        val id = if (flip) -(t + 1) else t + 1
+        val cx0 = minX + 0.5f
+        for (py in minY..maxY) {
+            val cy = py + 0.5f
+            val rowOff = py * width
+            var w0 = (x2 - x1) * (cy - y1) - (y2 - y1) * (cx0 - x1)
+            var w1 = (x0 - x2) * (cy - y2) - (y0 - y2) * (cx0 - x2)
+            var w2 = (x1 - x0) * (cy - y0) - (y1 - y0) * (cx0 - x0)
+            for (px in minX..maxX) {
+                // Since area < 0, inside triangle means w0 <= 0 && w1 <= 0 && w2 <= 0
+                if (w0 <= 0f && w1 <= 0f && w2 <= 0f) {
+                    val l0 = w0 * invArea
+                    val l1 = w1 * invArea
+                    val z = l0 * z0 + l1 * z1 + (1f - l0 - l1) * z2
+                    val idx = rowOff + px
+                    if (z > zBuf[idx]) {
+                        zBuf[idx] = z
+                        triBuf[idx] = id
+                        bl0[idx] = l0
+                        bl1[idx] = l1
+                    }
+                }
+                w0 += a12
+                w1 += a20
+                w2 += a01
+            }
+        }
+    }
+
+    /** Lights every pixel the depth pass kept, in rows [yStart, yEnd). */
+    private fun shadeVisible(mesh: ConsoleMesh3d, yStart: Int, yEnd: Int) {
+        val ta = mesh.triA; val tb = mesh.triB; val tcc = mesh.triC; val tm = mesh.triMat
+        val aoArr = mesh.ao
+        val tpx = texPx
+        val uArr = curU; val vArr = curV; val matTex = curMatTex
+        for (idx in yStart * width until yEnd * width) {
+            val id = triBuf[idx]
+            if (id == 0) continue
+            val flip = id < 0
+            val t = (if (flip) -id else id) - 1
+            val i0 = ta[t]
+            val i1 = if (flip) tcc[t] else tb[t]
+            val i2 = if (flip) tb[t] else tcc[t]
+            val mat = tm[t]
+            val l0 = bl0[idx]; val l1 = bl1[idx]; val l2 = 1f - l0 - l1
+
+            // Interpolated smooth normal (Phong shading!)
+            var nnx = l0 * tnx[i0] + l1 * tnx[i1] + l2 * tnx[i2]
+            var nny = l0 * tny[i0] + l1 * tny[i1] + l2 * tny[i2]
+            var nnz = l0 * tnz[i0] + l1 * tnz[i1] + l2 * tnz[i2]
+            var invN = 1f / sqrt(nnx * nnx + nny * nny + nnz * nnz).coerceAtLeast(1e-6f)
+            if (flip) invN = -invN
+            nnx *= invN; nny *= invN; nnz *= invN
+            val occ = l0 * aoArr[i0] + l1 * aoArr[i1] + l2 * aoArr[i2]
+
+            var pr = matR[mat]; var pg = matG[mat]; var pb = matB[mat]
+            if (tpx != null && uArr != null && vArr != null && (matTex?.getOrNull(mat) ?: true)) {
+                val c = texel(i0, i1, i2, l0, l1, l2)
+                pr = ((c shr 16) and 255) / 255f; pg = ((c shr 8) and 255) / 255f; pb = (c and 255) / 255f
+            }
+            pixels[idx] = light(mat, nnx, nny, nnz, occ, pr, pg, pb)
+        }
+    }
+
+    /** Bilinear, perspective-correct sample of the baked albedo at barycentric (l0, l1, l2). */
+    private fun texel(i0: Int, i1: Int, i2: Int, l0: Float, l1: Float, l2: Float): Int {
+        val tpx = texPx!!; val uArr = curU!!; val vArr = curV!!
+        val tw = texW; val th = texH
+        val q0 = iw[i0]; val q1 = iw[i1]; val q2 = iw[i2]
+        val qs = 1f / (l0 * q0 + l1 * q1 + l2 * q2)
+        val fu = ((l0 * uArr[i0] * q0 + l1 * uArr[i1] * q1 + l2 * uArr[i2] * q2) * qs).coerceIn(0f, 1f) * (tw - 1)
+        val fv = ((l0 * vArr[i0] * q0 + l1 * vArr[i1] * q1 + l2 * vArr[i2] * q2) * qs).coerceIn(0f, 1f) * (th - 1)
+        val ix = fu.toInt().coerceIn(0, tw - 2); val iy = fv.toInt().coerceIn(0, th - 2)
+        val fx = fu - ix; val fy = fv - iy
+        val o = iy * tw + ix
+        val c00 = tpx[o]; val c10 = tpx[o + 1]; val c01 = tpx[o + tw]; val c11 = tpx[o + tw + 1]
+        val w00 = (1f - fx) * (1f - fy); val w10 = fx * (1f - fy); val w01 = (1f - fx) * fy; val w11 = fx * fy
+        val r = ((c00 shr 16) and 255) * w00 + ((c10 shr 16) and 255) * w10 + ((c01 shr 16) and 255) * w01 + ((c11 shr 16) and 255) * w11
+        val g = ((c00 shr 8) and 255) * w00 + ((c10 shr 8) and 255) * w10 + ((c01 shr 8) and 255) * w01 + ((c11 shr 8) and 255) * w11
+        val b = (c00 and 255) * w00 + (c10 and 255) * w10 + (c01 and 255) * w01 + (c11 and 255) * w11
+        return (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
+    }
+
+    /** Blinn-Phong highlight of the key light for a unit view-space normal. */
+    private fun keySpecular(mat: Int, nnx: Float, nny: Float, nnz: Float): Float {
+        // Key half-vector with view (0, 0, 1)
+        val ndh = (nnx * -0.226f + nny * 0.407f + nnz * 0.885f).coerceIn(0f, 1f)
+        val nh2 = ndh * ndh
+        val nh4 = nh2 * nh2
+        val nh8 = nh4 * nh4
+        return if (matRough[mat] < 0.25f) nh8 * nh8 * matSpec[mat] else nh8 * matSpec[mat] * 0.82f
+    }
+
+    /**
+     * Studio lighting for one pixel: unit view-space normal, ambient occlusion and albedo in, opaque
+     * ARGB out. 3-point softbox lights, hemisphere ambient, Fresnel rim and an analytic softbox
+     * environment reflection, then a gentle filmic shoulder.
+     */
+    private fun light(mat: Int, nnx: Float, nny: Float, nnz: Float, occ: Float, pr: Float, pg: Float, pb: Float): Int {
+        val metal = matMetal[mat]
+        val coat = matCoat[mat]
+        val emit = matEmit[mat]
+        val diffuseScale = matDiffuse[mat]
+
+        // Hemisphere sky/floor studio ambient with gentle overhead softbox wrap
+        val skyT = (nny * 0.5f + 0.5f).coerceIn(0f, 1f)
+        val ambR = (0.15f + 0.19f * skyT) * occ
+        val ambG = (0.16f + 0.20f * skyT) * occ
+        val ambB = (0.19f + 0.21f * skyT) * occ
+
+        // Wrap-diffuse key (warm top-front-left) + cool fill (front-right) + rim (upper back-right)
+        val ndlKey = ((nnx * -0.40f + nny * 0.72f + nnz * 0.567f) * 0.88f + 0.12f).coerceIn(0f, 1f) * occ
+        val ndlFill = (nnx * 0.72f + nny * 0.26f + nnz * 0.643f).coerceIn(0f, 1f) * occ
+        val ndlRim = (nnx * 0.32f + nny * 0.78f + nnz * -0.538f).coerceIn(0f, 1f)
+
+        val spec = keySpecular(mat, nnx, nny, nnz)
+
+        // Grazing Fresnel rim sheen (makes dark matte & glossy hardware look truly 3D!)
+        val om = 1f - nnz.coerceIn(0f, 1f)
+        val fresnel = om * om * om
+        val rimGlow = (fresnel * (0.20f + coat * 0.34f + metal * 0.30f) + ndlRim * fresnel * 0.34f)
+
+        // Analytical Blender Studio Softbox HDRI Environment Reflection (R = 2*(N·V)*N - V)
+        val refX = 2f * nnz * nnx
+        val refY = 2f * nnz * nny
+        // Studio dome vertical gradient: dark slate floor -> clean horizon -> bright studio ceiling
+        val envGrad = if (refY >= 0f) 0.24f + 0.38f * refY else (0.24f + refY * 0.20f).coerceAtLeast(0.05f)
+        // Primary warm-white overhead softbox panel (top-left)
+        val sbMain = ((refY - 0.30f) * 2.2f).coerceIn(0f, 1f) * (1f - (abs(refX + 0.28f) * 1.45f).coerceIn(0f, 1f))
+        // Secondary cool vertical studio strip softbox (right flank highlight!)
+        val sbStrip = ((refX - 0.46f) * 2.6f).coerceIn(0f, 1f) * (1f - (abs(refY - 0.22f) * 1.4f).coerceIn(0f, 1f))
+        val envEnergy = (envGrad + (sbMain * 0.92f + sbStrip * 0.68f) * matSoftbox[mat]) * matEnvW[mat] * (0.32f + 0.68f * fresnel) * occ
+
+        val diffR = (ambR + ndlKey * 0.86f + ndlFill * 0.26f) * diffuseScale
+        val diffG = (ambG + ndlKey * 0.84f + ndlFill * 0.30f) * diffuseScale
+        val diffB = (ambB + ndlKey * 0.80f + ndlFill * 0.36f) * diffuseScale
+
+        // Metallic tint on specular & HDRI environment reflection
+        val tintR = 1f - metal + metal * pr
+        val tintG = 1f - metal + metal * pg
+        val tintB = 1f - metal + metal * pb
+        val spR = (spec + envEnergy * 1.00f) * tintR + rimGlow * (0.88f + 0.12f * pr)
+        val spG = (spec + envEnergy * 1.01f) * tintG + rimGlow * (0.91f + 0.09f * pg)
+        val spB = (spec + envEnergy * 1.06f) * tintB + rimGlow * (0.98f + 0.02f * pb)
+
+        var cr = pr * diffR + spR + pr * emit * 1.4f
+        var cg = pg * diffG + spG + pg * emit * 1.4f
+        var cb = pb * diffB + spB + pb * emit * 1.4f
+
+        // Gentle filmic tone-map shoulder so specular highlights stay lush without harsh clipping
+        cr = cr / (1f + cr * 0.18f)
+        cg = cg / (1f + cg * 0.18f)
+        cb = cb / (1f + cb * 0.18f)
+
+        val ri = (cr * 255f).toInt().coerceIn(0, 255)
+        val gi = (cg * 255f).toInt().coerceIn(0, 255)
+        val bi = (cb * 255f).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ri shl 16) or (gi shl 8) or bi
+    }
+
+    /** Translucent edition shells: drawn after the opaque pass, blended in triangle order. */
     private fun rasterizeTriangle(
         i0: Int, i1: Int, i2: Int,
         mat: Int,
@@ -1561,11 +1828,8 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         val x1 = sx[i1]; val y1 = sy[i1]
         val x2 = sx[i2]; val y2 = sy[i2]
 
-        // Screen-space signed area (CCW in Y-up becomes CW in Y-down screen space => area < 0 is front-facing)
         val area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0)
         if (area >= -0.05f) {
-            // Real scanned models are not always wound consistently: draw their back faces too,
-            // lit from the side the camera sees.
             if (doubleSided && !flip && area > 0.05f) rasterizeTriangle(i0, i2, i1, mat, aoArr, alphaBlend, flip = true)
             return // Backface cull!
         }
@@ -1582,42 +1846,11 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
         val nx1 = tnx[i1]; val ny1 = tny[i1]; val nz1 = tnz[i1]
         val nx2 = tnx[i2]; val ny2 = tny[i2]; val nz2 = tnz[i2]
         val ao0 = aoArr[i0]; val ao1 = aoArr[i1]; val ao2 = aoArr[i2]
-
         val br = matR[mat]; val bg = matG[mat]; val bb = matB[mat]
-        val tpx = texPx
-        val uArr = curU; val vArr = curV
-        val useTex = tpx != null && uArr != null && vArr != null && (curMatTex?.getOrNull(mat) ?: true)
-        val q0 = iw[i0]; val q1 = iw[i1]; val q2 = iw[i2]
-        val u0 = if (useTex) uArr!![i0] * q0 else 0f; val u1 = if (useTex) uArr!![i1] * q1 else 0f; val u2 = if (useTex) uArr!![i2] * q2 else 0f
-        val v0 = if (useTex) vArr!![i0] * q0 else 0f; val v1 = if (useTex) vArr!![i1] * q1 else 0f; val v2 = if (useTex) vArr!![i2] * q2 else 0f
-        val tw = texW; val th = texH
-        val rough = matRough[mat]
-        val metal = matMetal[mat]
-        val coat = matCoat[mat]
-        val emit = matEmit[mat]
+        val useTex = texPx != null && curU != null && curV != null && (curMatTex?.getOrNull(mat) ?: true)
         val baseAlpha = matAlpha[mat]
 
-        // Edge step functions for fast incremental barycentric rasterization
-        val a12 = y1 - y2; val b12 = x2 - x1
-        val a20 = y2 - y0; val b20 = x0 - x2
-        val a01 = y0 - y1; val b01 = x1 - x0
-
-        // 3-Point Blender Studio Softbox Lighting Vectors (normalized, view space)
-        // Key light: warm top-front-left
-        val kLx = -0.40f; val kLy = 0.72f; val kLz = 0.567f
-        // Key half-vector with view (0, 0, 1)
-        val kHx = -0.226f; val kHy = 0.407f; val kHz = 0.885f
-        // Fill light: cool front-right
-        val fLx = 0.72f; val fLy = 0.26f; val fLz = 0.643f
-        // Rim light: crisp upper back-right edge highlight
-        val rLx = 0.32f; val rLy = 0.78f; val rLz = -0.538f
-
-        val smooth = 1f - rough
-        val specStrength = smooth * (0.42f + 0.58f * metal) + coat * 0.44f
-        val diffuseScale = 1f - metal * 0.58f
-        val envBaseWeight = metal * 0.62f + coat * 0.30f + smooth * smooth * 0.16f
-        val softboxSharp = 0.40f + smooth * 0.60f
-
+        val a12 = y1 - y2; val a20 = y2 - y0; val a01 = y0 - y1
         for (py in minY..maxY) {
             val cy = py + 0.5f
             val cx0 = minX + 0.5f
@@ -1627,7 +1860,6 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
             var w2 = (x1 - x0) * (cy - y0) - (y1 - y0) * (cx0 - x0)
 
             for (px in minX..maxX) {
-                // Since area < 0, inside triangle means w0 <= 0 && w1 <= 0 && w2 <= 0
                 if (w0 <= 0f && w1 <= 0f && w2 <= 0f) {
                     val l0 = w0 * invArea
                     val l1 = w1 * invArea
@@ -1635,112 +1867,34 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
                     val z = l0 * z0 + l1 * z1 + l2 * z2
                     val idx = rowOff + px
                     if (z > zBuf[idx]) {
-                        // Interpolated smooth normal (Phong shading!)
                         var nnx = l0 * nx0 + l1 * nx1 + l2 * nx2
                         var nny = l0 * ny0 + l1 * ny1 + l2 * ny2
                         var nnz = l0 * nz0 + l1 * nz1 + l2 * nz2
-                        val invN = 1f / sqrt(nnx * nnx + nny * nny + nnz * nnz).coerceAtLeast(1e-6f)
+                        var invN = 1f / sqrt(nnx * nnx + nny * nny + nnz * nnz).coerceAtLeast(1e-6f)
+                        if (flip) invN = -invN
                         nnx *= invN; nny *= invN; nnz *= invN
-                        if (flip) { nnx = -nnx; nny = -nny; nnz = -nnz }
-
                         val occ = l0 * ao0 + l1 * ao1 + l2 * ao2
                         var pr = br; var pg = bg; var pb = bb
                         if (useTex) {
-                            // Perspective-correct texture coordinates, bilinear sample of the baked albedo.
-                            val qs = 1f / (l0 * q0 + l1 * q1 + l2 * q2)
-                            val fu = ((l0 * u0 + l1 * u1 + l2 * u2) * qs).coerceIn(0f, 1f) * (tw - 1)
-                            val fv = ((l0 * v0 + l1 * v1 + l2 * v2) * qs).coerceIn(0f, 1f) * (th - 1)
-                            val ix = fu.toInt().coerceIn(0, tw - 2); val iy = fv.toInt().coerceIn(0, th - 2)
-                            val fx = fu - ix; val fy = fv - iy
-                            val o = iy * tw + ix
-                            val c00 = tpx!![o]; val c10 = tpx[o + 1]; val c01 = tpx[o + tw]; val c11 = tpx[o + tw + 1]
-                            val w00 = (1f - fx) * (1f - fy); val w10 = fx * (1f - fy); val w01 = (1f - fx) * fy; val w11 = fx * fy
-                            pr = (((c00 shr 16) and 255) * w00 + ((c10 shr 16) and 255) * w10 + ((c01 shr 16) and 255) * w01 + ((c11 shr 16) and 255) * w11) / 255f
-                            pg = (((c00 shr 8) and 255) * w00 + ((c10 shr 8) and 255) * w10 + ((c01 shr 8) and 255) * w01 + ((c11 shr 8) and 255) * w11) / 255f
-                            pb = ((c00 and 255) * w00 + (c10 and 255) * w10 + (c01 and 255) * w01 + (c11 and 255) * w11) / 255f
+                            val c = texel(i0, i1, i2, l0, l1, l2)
+                            pr = ((c shr 16) and 255) / 255f; pg = ((c shr 8) and 255) / 255f; pb = (c and 255) / 255f
                         }
-                        // Hemisphere sky/floor studio ambient with gentle overhead softbox wrap
-                        val skyT = (nny * 0.5f + 0.5f).coerceIn(0f, 1f)
-                        val ambR = (0.15f + 0.19f * skyT) * occ
-                        val ambG = (0.16f + 0.20f * skyT) * occ
-                        val ambB = (0.19f + 0.21f * skyT) * occ
-
-                        // Wrap-diffuse key + cool fill + rim
-                        val ndlKey = ((nnx * kLx + nny * kLy + nnz * kLz) * 0.88f + 0.12f).coerceIn(0f, 1f) * occ
-                        val ndlFill = (nnx * fLx + nny * fLy + nnz * fLz).coerceIn(0f, 1f) * occ
-                        val ndlRim = (nnx * rLx + nny * rLy + nnz * rLz).coerceIn(0f, 1f)
-
-                        // Fast Blinn-Phong specular (no Math.pow!)
-                        val ndh = (nnx * kHx + nny * kHy + nnz * kHz).coerceIn(0f, 1f)
-                        val nh2 = ndh * ndh
-                        val nh4 = nh2 * nh2
-                        val nh8 = nh4 * nh4
-                        val spec = if (rough < 0.25f) nh8 * nh8 * specStrength else nh8 * specStrength * 0.82f
-
-                        // Grazing Fresnel rim sheen (makes dark matte & glossy hardware look truly 3D!)
-                        val ndv = nnz.coerceIn(0f, 1f)
-                        val om = 1f - ndv
-                        val fresnel = om * om * om
-                        val rimGlow = (fresnel * (0.20f + coat * 0.34f + metal * 0.30f) + ndlRim * fresnel * 0.34f)
-
-                        // Analytical Blender Studio Softbox HDRI Environment Reflection (R = 2*(N·V)*N - V)
-                        val refX = 2f * nnz * nnx
-                        val refY = 2f * nnz * nny
-                        // Studio dome vertical gradient: dark slate floor -> clean horizon -> bright studio ceiling
-                        val envGrad = if (refY >= 0f) 0.24f + 0.38f * refY else (0.24f + refY * 0.20f).coerceAtLeast(0.05f)
-                        // Primary warm-white overhead softbox panel (top-left)
-                        val sbMain = ((refY - 0.30f) * 2.2f).coerceIn(0f, 1f) * (1f - (abs(refX + 0.28f) * 1.45f).coerceIn(0f, 1f))
-                        // Secondary cool vertical studio strip softbox (right flank highlight!)
-                        val sbStrip = ((refX - 0.46f) * 2.6f).coerceIn(0f, 1f) * (1f - (abs(refY - 0.22f) * 1.4f).coerceIn(0f, 1f))
-                        val envEnergy = (envGrad + (sbMain * 0.92f + sbStrip * 0.68f) * softboxSharp) * envBaseWeight * (0.32f + 0.68f * fresnel) * occ
-
-                        val diffR = (ambR + ndlKey * 0.86f + ndlFill * 0.26f) * diffuseScale
-                        val diffG = (ambG + ndlKey * 0.84f + ndlFill * 0.30f) * diffuseScale
-                        val diffB = (ambB + ndlKey * 0.80f + ndlFill * 0.36f) * diffuseScale
-
-                        // Metallic tint on specular & HDRI environment reflection
-                        val tintR = 1f - metal + metal * pr
-                        val tintG = 1f - metal + metal * pg
-                        val tintB = 1f - metal + metal * pb
-                        val spR = (spec + envEnergy * 1.00f) * tintR + rimGlow * (0.88f + 0.12f * pr)
-                        val spG = (spec + envEnergy * 1.01f) * tintG + rimGlow * (0.91f + 0.09f * pg)
-                        val spB = (spec + envEnergy * 1.06f) * tintB + rimGlow * (0.98f + 0.02f * pb)
-
-                        var cr = pr * diffR + spR + pr * emit * 1.4f
-                        var cg = pg * diffG + spG + pg * emit * 1.4f
-                        var cb = pb * diffB + spB + pb * emit * 1.4f
-
-                        // Gentle filmic tone-map shoulder so specular highlights stay lush without harsh clipping
-                        cr = cr / (1f + cr * 0.18f)
-                        cg = cg / (1f + cg * 0.18f)
-                        cb = cb / (1f + cb * 0.18f)
-
-                        val ri = (cr * 255f).toInt().coerceIn(0, 255)
-                        val gi = (cg * 255f).toInt().coerceIn(0, 255)
-                        val bi = (cb * 255f).toInt().coerceIn(0, 255)
-
-                        if (!alphaBlend) {
-                            zBuf[idx] = z
-                            pixels[idx] = (0xFF shl 24) or (ri shl 16) or (gi shl 8) or bi
+                        val rgb = light(mat, nnx, nny, nnz, occ, pr, pg, pb)
+                        val ri = (rgb shr 16) and 0xFF; val gi = (rgb shr 8) and 0xFF; val bi = rgb and 0xFF
+                        val om = 1f - nnz.coerceIn(0f, 1f)
+                        val a = (baseAlpha + om * om * om * 0.34f + keySpecular(mat, nnx, nny, nnz) * 0.4f).coerceIn(0.35f, 0.96f)
+                        val dst = pixels[idx]
+                        if ((dst ushr 24) and 0xFF == 0) {
+                            val ai = (a * 255f).toInt().coerceIn(0, 255)
+                            pixels[idx] = (ai shl 24) or (ri shl 16) or (gi shl 8) or bi
                         } else {
-                            val a = (baseAlpha + fresnel * 0.34f + spec * 0.4f).coerceIn(0.35f, 0.96f)
-                            val dst = pixels[idx]
-                            val da = (dst ushr 24) and 0xFF
-                            if (da == 0) {
-                                val ai = (a * 255f).toInt().coerceIn(0, 255)
-                                pixels[idx] = (ai shl 24) or (ri shl 16) or (gi shl 8) or bi
-                            } else {
-                                val dr = (dst ushr 16) and 0xFF
-                                val dg = (dst ushr 8) and 0xFF
-                                val db = dst and 0xFF
-                                val invA = 1f - a
-                                val orr = (ri * a + dr * invA).toInt().coerceIn(0, 255)
-                                val og = (gi * a + dg * invA).toInt().coerceIn(0, 255)
-                                val ob = (bi * a + db * invA).toInt().coerceIn(0, 255)
-                                pixels[idx] = (0xFF shl 24) or (orr shl 16) or (og shl 8) or ob
-                            }
-                            zBuf[idx] = z
+                            val invA = 1f - a
+                            val orr = (ri * a + ((dst ushr 16) and 0xFF) * invA).toInt().coerceIn(0, 255)
+                            val og = (gi * a + ((dst ushr 8) and 0xFF) * invA).toInt().coerceIn(0, 255)
+                            val ob = (bi * a + (dst and 0xFF) * invA).toInt().coerceIn(0, 255)
+                            pixels[idx] = (0xFF shl 24) or (orr shl 16) or (og shl 8) or ob
                         }
+                        zBuf[idx] = z
                     }
                 }
                 w0 += a12
@@ -1755,11 +1909,11 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
      * Automatically shades crevices, lid seams, button wells, faceplate borders, louvers, and overhangs
      * by checking whether nearby pixels sit closer to the camera within a short physical depth radius.
      */
-    private fun applyDepthContactAO() {
+    private fun applyDepthContactAO(yStart: Int, yEnd: Int) {
         val w = width; val h = height
         val rNear = 2; val rFar = 5
         val wNear = rNear * w; val wFar = rFar * w
-        for (y in rFar until h - rFar) {
+        for (y in max(rFar, yStart) until min(h - rFar, yEnd)) {
             val row = y * w
             for (x in rFar until w - rFar) {
                 val idx = row + x
@@ -1804,10 +1958,9 @@ internal class Console3dRenderer(val width: Int = 460, val height: Int = 460) {
      * Eliminates 1px stair-stepping on both outer silhouettes AND interior high-contrast bevels,
      * circular port rims, faceplates, and stripes without blurring flat textures!
      */
-    private fun smoothAliasedEdges() {
+    private fun smoothAliasedEdges(yStart: Int, yEnd: Int) {
         val w = width; val h = height
-        System.arraycopy(pixels, 0, aaPixels, 0, pixels.size)
-        for (y in 1 until h - 1) {
+        for (y in max(1, yStart) until min(h - 1, yEnd)) {
             val row = y * w
             for (x in 1 until w - 1) {
                 val idx = row + x
@@ -2376,3 +2529,37 @@ internal object SharedTexturePixels {
     @Synchronized
     fun get(key: Any, make: () -> IntArray): IntArray = cache.get(key) ?: make().also { cache.put(key, it) }
 }
+
+/**
+ * Splits a frame's rows into bands and works them on several cores. The calling thread takes bands
+ * too, so a frame never waits on an idle pool, and nested or concurrent frames cannot deadlock.
+ */
+internal object RenderBands {
+    private val workers = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+    private val pool: java.util.concurrent.ExecutorService? = if (workers <= 1) null else
+        java.util.concurrent.Executors.newFixedThreadPool(workers - 1) { r ->
+            Thread(r, "console3d-render").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }
+        }
+
+    /** Runs [body] over row ranges covering 0 until [height], in parallel. */
+    fun run(height: Int, body: (yStart: Int, yEnd: Int) -> Unit) {
+        val p = pool
+        if (p == null) { body(0, height); return }
+        // More bands than cores: the console fills the middle rows, so equal thirds would not balance.
+        val bands = workers * 4
+        val step = (height + bands - 1) / bands
+        val next = java.util.concurrent.atomic.AtomicInteger(0)
+        val task = Runnable {
+            while (true) {
+                val b = next.getAndIncrement()
+                if (b >= bands) break
+                val y0 = b * step
+                if (y0 < height) body(y0, min(height, y0 + step))
+            }
+        }
+        val futures = List(workers - 1) { p.submit(task) }
+        task.run()
+        futures.forEach { it.get() }
+    }
+}
+

@@ -55,6 +55,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -80,6 +82,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.retrohero.app.data.ConsoleEdition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
 import com.retrohero.app.data.ConsoleEditions
 import com.retrohero.app.data.PhysicalMediaSpec
 import com.retrohero.app.ui.EditionSwatch
@@ -446,45 +451,75 @@ internal fun Console3dStageCanvas(
     floorShadow: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val profile = remember(console) { Console3dProfile.forConsole(console) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val mesh = remember(console) { Console3dModelLibrary.meshFor(console, context.applicationContext) }
-    val renderer = remember { Console3dRenderer(width = 540, height = 540) }
+    // Three output bitmaps: the screen keeps showing one while the next frame is drawn into another.
+    val renderer = remember(console) { Console3dRenderer(width = 540, height = 540, buffers = 3) }
 
-    val openProgress by animateFloatAsState(
+    val openProgress = animateFloatAsState(
         targetValue = if (lidOpen) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
         label = "console3dOpenProgress",
     )
 
-    val pulseTransition = rememberInfiniteTransition(label = "console3dLedPulse")
-    val ledPulse by pulseTransition.animateFloat(
-        initialValue = 0.78f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
-        label = "ledPulse",
-    )
+    // Only consoles with a power LED pulse; the rest have nothing to redraw while the view is still.
+    val ledPulse = if (mesh.hasPulsingLed && poweredOn) {
+        rememberInfiniteTransition(label = "console3dLedPulse").animateFloat(
+            initialValue = 0.78f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
+            label = "ledPulse",
+        )
+    } else {
+        null
+    }
 
     // Combine the console's studio hero elevation with user vertical pitch drag:
     // Dragging down (more negative pitchDeg) tilts higher overhead to look into open disc bays;
     // dragging up tilts underneath to inspect rubber feet and bottom chassis!
     val studioElevation = (mesh.defaultElevationDeg - pitchDeg).coerceIn(-68f, 76f)
+    // Angles rounded to 1/20 degree so sensor jitter from tilt-to-look does not force new frames.
+    val yawQ = (yawDeg * 20f).roundToInt() / 20f
+    val pitchQ = (studioElevation * 20f).roundToInt() / 20f
+    val inputs = rememberUpdatedState(Triple(yawQ, pitchQ, Triple(edition, poweredOn, floorShadow)))
+
+    fun frameNow(): StageFrame {
+        val (yaw, pitch, rest) = inputs.value
+        val pulse = ledPulse?.value ?: 1f
+        return StageFrame(yaw, pitch, (openProgress.value * 200f).roundToInt() / 200f, rest.first, rest.second, (pulse * 32f).roundToInt() / 32f, rest.third)
+    }
+
+    fun draw(f: StageFrame): android.graphics.Bitmap = renderer.render(
+        mesh = mesh,
+        yawDeg = f.yaw,
+        pitchDeg = f.pitch,
+        openProgress = f.open,
+        edition = f.edition,
+        poweredOn = f.poweredOn,
+        ledPulse = f.pulse,
+        floorShadow = f.floorShadow,
+    )
+
+    // The first frame is drawn at once so the console never appears blank; after that, frames are
+    // drawn on a background thread, only when something they show has changed, skipping any that
+    // are already out of date by the time the previous one finishes.
+    val firstFrame = remember(console) { frameNow() }
+    var shown by remember(console) { mutableStateOf(draw(firstFrame)) }
+    LaunchedEffect(console) {
+        var last = firstFrame
+        snapshotFlow { frameNow() }
+            .conflate()
+            .collect { f ->
+                if (f == last) return@collect
+                last = f
+                shown = withContext(Dispatchers.Default) { draw(f) }
+            }
+    }
 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         if (w < 8f || h < 8f) return@Canvas
-
-        val rendered = renderer.render(
-            mesh = mesh,
-            yawDeg = yawDeg,
-            pitchDeg = studioElevation,
-            openProgress = openProgress,
-            edition = edition,
-            poweredOn = poweredOn,
-            ledPulse = ledPulse,
-            floorShadow = floorShadow,
-        )
 
         val side = min(w, h)
         val dstW = side.roundToInt().coerceAtLeast(1)
@@ -493,13 +528,24 @@ internal fun Console3dStageCanvas(
         val dstY = ((h - dstH) * 0.5f).roundToInt()
 
         drawImage(
-            image = rendered.asImageBitmap(),
+            image = shown.asImageBitmap(),
             dstOffset = IntOffset(dstX, dstY),
             dstSize = IntSize(dstW, dstH),
             filterQuality = FilterQuality.High,
         )
     }
 }
+
+/** Everything one rendered console frame depends on. */
+private data class StageFrame(
+    val yaw: Float,
+    val pitch: Float,
+    val open: Float,
+    val edition: ConsoleEdition?,
+    val poweredOn: Boolean,
+    val pulse: Float,
+    val floorShadow: Boolean,
+)
 
 /** Human-readable readout of the current 3D Console turntable angle. */
 internal fun describeConsoleAngle(yawDeg: Float, lidOpen: Boolean): String {

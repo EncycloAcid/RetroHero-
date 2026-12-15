@@ -257,4 +257,34 @@ class Console3dViewerTest {
         compose.mainClock.advanceTimeBy(900)
         save("console3d_real_meshes_audit.png")
     }
+
+    @Test
+    fun stillConsoleStopsRedrawingAndMovesRenderInBackground() {
+        val frames = com.retrohero.app.ui.components.Console3dRenderer.framesDrawn
+        val yaw = androidx.compose.runtime.mutableFloatStateOf(-26f)
+        compose.setContent {
+            RetroHeroTheme {
+                Console3dStageCanvas("gc", null, yawDeg = yaw.floatValue, pitchDeg = 0f, modifier = Modifier.fillMaxSize())
+            }
+        }
+        compose.waitForIdle()
+        val settled = frames.get()
+        // Two seconds of frames with nothing moving: no new renders.
+        compose.mainClock.advanceTimeBy(2000)
+        compose.waitForIdle()
+        assertEquals(settled, frames.get())
+        // Turning it draws a new frame (on a background thread).
+        yaw.floatValue = 40f
+        compose.waitForIdle() // Robolectric: lets the recomposition and the frame loop run
+        compose.waitUntil(5_000) { frames.get() > settled }
+        compose.waitForIdle()
+        Thread.sleep(200)
+        val turned = frames.get()
+        // Jitter below 1/20 degree (tilt sensor noise) does not.
+        yaw.floatValue = 40.01f
+        compose.waitForIdle()
+        Thread.sleep(200)
+        compose.waitForIdle()
+        assertEquals(turned, frames.get())
+    }
 }
