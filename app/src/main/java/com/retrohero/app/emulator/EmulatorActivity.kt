@@ -606,6 +606,10 @@ class EmulatorActivity : ComponentActivity() {
             val gfx = gamePrefs.graphicsConfig(system.id, com.retrohero.app.data.GraphicsCoreOptions.is3DCore(coreId))
             graphicsConfig = gfx
             com.retrohero.app.data.CoreTuning.defaultsFor(coreId).forEach { (k, v) -> NativeBridge.setOption(k, v) }
+            if (settings.realBootScreen) {
+                com.retrohero.app.data.BootScreen.options(coreId) { File(paths.system, it).exists() }
+                    .forEach { (k, v) -> NativeBridge.setOption(k, v) }
+            }
             prof.coreOptions.forEach { (k, v) -> NativeBridge.setOption(k, v) }
             com.retrohero.app.data.GraphicsCoreOptions.optionsFor(coreId, gfx).forEach { (k, v) -> NativeBridge.setOption(k, v) }
             optionsStore.load().forEach { (k, v) -> NativeBridge.setOption(k, v) }

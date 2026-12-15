@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Shield
@@ -124,6 +125,7 @@ internal fun M3SettingsPage(
     scanning: Boolean,
     scanProgress: String,
     autoSave: Boolean,
+    realBootScreen: Boolean = false,
     haptics: Boolean,
     sharpPixels: Boolean,
     overlayOpacity: Float,
@@ -137,6 +139,7 @@ internal fun M3SettingsPage(
     neededCores: List<CoreInfo>,
     biosStatusOf: (BiosFile) -> BiosManager.Status,
     onSetAutoSave: (Boolean) -> Unit,
+    onSetRealBootScreen: (Boolean) -> Unit = {},
     onSetHaptics: (Boolean) -> Unit,
     onSetSharpPixels: (Boolean) -> Unit,
     onSetOverlayOpacity: (Float) -> Unit,
@@ -734,7 +737,7 @@ internal fun M3SettingsPage(
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         M3SegmentedItem(
                             index = 0,
-                            count = 5,
+                            count = 6,
                             icon = Icons.Rounded.Save,
                             badgePolygon = MaterialShapes.Cookie4Sided,
                             badgeContainer = cs.primaryContainer,
@@ -745,7 +748,18 @@ internal fun M3SettingsPage(
                         )
                         M3SegmentedItem(
                             index = 1,
-                            count = 5,
+                            count = 6,
+                            icon = Icons.Rounded.PowerSettingsNew,
+                            badgePolygon = MaterialShapes.Sunny,
+                            badgeContainer = cs.secondaryContainer,
+                            badgeContent = cs.onSecondaryContainer,
+                            title = "Real boot screen",
+                            subtitle = "Startup logo & sound from your own BIOS · skipped when resuming an auto-save",
+                            trailing = { M3ExpressiveSwitch(checked = realBootScreen, onCheckedChange = onSetRealBootScreen) },
+                        )
+                        M3SegmentedItem(
+                            index = 2,
+                            count = 6,
                             icon = Icons.Rounded.Vibration,
                             badgePolygon = MaterialShapes.Puffy,
                             badgeContainer = cs.tertiaryContainer,
@@ -755,8 +769,8 @@ internal fun M3SettingsPage(
                             trailing = { M3ExpressiveSwitch(checked = haptics, onCheckedChange = onSetHaptics) },
                         )
                         M3SegmentedItem(
-                            index = 2,
-                            count = 5,
+                            index = 3,
+                            count = 6,
                             icon = Icons.Rounded.PhotoLibrary,
                             badgePolygon = MaterialShapes.Flower,
                             badgeContainer = cs.secondaryContainer,
@@ -766,8 +780,8 @@ internal fun M3SettingsPage(
                             trailing = { M3ExpressiveSwitch(checked = screenshotsToGallery, onCheckedChange = onSetScreenshotsToGallery) },
                         )
                         M3SegmentedItem(
-                            index = 3,
-                            count = 5,
+                            index = 4,
+                            count = 6,
                             icon = Icons.Rounded.AccessibilityNew,
                             badgePolygon = MaterialShapes.Arch,
                             badgeContainer = cs.primaryContainer,
@@ -779,7 +793,7 @@ internal fun M3SettingsPage(
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(m3SegmentedShape(4, 5))
+                                .clip(m3SegmentedShape(5, 6))
                                 .background(cs.surfaceContainerHigh)
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),

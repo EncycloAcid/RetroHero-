@@ -101,6 +101,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("auto_save", true)
         set(v) = prefs.edit { putBoolean("auto_save", v) }
 
+    /** Play each console's own start-up sequence from the user's BIOS instead of skipping it. */
+    var realBootScreen: Boolean
+        get() = prefs.getBoolean("real_boot_screen", false)
+        set(v) = prefs.edit { putBoolean("real_boot_screen", v) }
+
     var fastForwardSpeed: Float
         get() = prefs.getFloat("ff_speed", 3f)
         set(v) = prefs.edit { putFloat("ff_speed", v) }

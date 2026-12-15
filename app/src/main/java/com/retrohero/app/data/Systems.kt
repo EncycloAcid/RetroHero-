@@ -295,6 +295,7 @@ object Systems {
             thumbnailDb = "Nintendo - Game Boy",
             layout = Layouts.gb, color = Color(0xFF8BC34A),
             folderHints = setOf("gb", "gameboy"),
+            bios = listOf(BiosFile("gb_bios.bin", "Game Boy boot ROM (optional, plays the Nintendo logo)", false, md5 = "32fbbd84168d3482956eb3c5051637f5")),
         ),
         GameSystem(
             id = "gbc", name = "Game Boy Color", shortName = "GBC", manufacturer = "Nintendo",
@@ -303,6 +304,7 @@ object Systems {
             thumbnailDb = "Nintendo - Game Boy Color",
             layout = Layouts.gb, color = Color(0xFF26C6DA),
             folderHints = setOf("gbc", "gameboycolor"),
+            bios = listOf(BiosFile("gbc_bios.bin", "Game Boy Color boot ROM (optional, plays the GBC logo)", false, md5 = "dbfce9db9deaa2567f6a84fde55f9680")),
         ),
         GameSystem(
             id = "gba", name = "Game Boy Advance", shortName = "GBA", manufacturer = "Nintendo",
@@ -403,6 +405,7 @@ object Systems {
             thumbnailDb = "Sega - Mega Drive - Genesis",
             layout = Layouts.genesis, color = Color(0xFF1E88E5),
             folderHints = setOf("genesis", "megadrive", "mega drive", "md"),
+            bios = listOf(BiosFile("bios_MD.bin", "Genesis TMSS boot ROM (optional, plays the SEGA licence screen)", false, md5 = "45e298905a08f9cfb38fd504cd6dbc84")),
         ),
         GameSystem(
             id = "sms", name = "Sega Master System", shortName = "SMS", manufacturer = "Sega",

@@ -180,6 +180,7 @@ private fun M3ExpressiveHost(vm: AppViewModel) {
     val launchboxSyncProgress by vm.launchboxSyncProgress.collectAsStateWithLifecycle()
 
     var autoSave by remember { mutableStateOf(vm.settings.autoSave) }
+    var realBootScreen by remember { mutableStateOf(vm.settings.realBootScreen) }
     var haptics by remember { mutableStateOf(vm.settings.haptics) }
     var sharpPixels by remember { mutableStateOf(vm.settings.sharpPixels) }
     var overlayOpacity by remember { mutableFloatStateOf(vm.settings.overlayOpacity) }
@@ -294,6 +295,7 @@ private fun M3ExpressiveHost(vm: AppViewModel) {
         onEquipEdition = vm::equipEdition,
         onMarkEditionsSeen = vm::markEditionsSeen,
         autoSave = autoSave,
+        realBootScreen = realBootScreen,
         haptics = haptics,
         sharpPixels = sharpPixels,
         overlayOpacity = overlayOpacity,
@@ -347,6 +349,7 @@ private fun M3ExpressiveHost(vm: AppViewModel) {
         onClearCover = { g -> vm.clearCover(g) },
         onDeleteGame = { g -> vm.deleteGame(g) },
         onSetAutoSave = { v -> autoSave = v; vm.settings.autoSave = v },
+        onSetRealBootScreen = { v -> realBootScreen = v; vm.settings.realBootScreen = v },
         onSetHaptics = { v -> haptics = v; vm.settings.haptics = v },
         onSetSharpPixels = { v -> sharpPixels = v; vm.settings.sharpPixels = v },
         onSetOverlayOpacity = { v -> overlayOpacity = v; vm.settings.overlayOpacity = v },
