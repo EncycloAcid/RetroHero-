@@ -122,6 +122,7 @@ fun M3ExpressiveAppView(
     onDismissToast: () -> Unit = {},
     onPlay: (Game, Int?) -> Unit = { _, _ -> },
     onShufflePlay: () -> Unit = {},
+    onPowerOn: (com.retrohero.app.data.GameSystem) -> Unit = {},
     onToggleFavorite: (Game) -> Unit = {},
     onSetShelfStatus: (Game, String) -> Unit = { _, _ -> },
     onSelectCore: (Game, CoreInfo) -> Unit = { _, _ -> },
@@ -317,6 +318,7 @@ fun M3ExpressiveAppView(
                                 scanProgress = scanProgress,
                                 scanFound = scanFound,
                                 onRescan = onRescan,
+                                onPowerOn = onPowerOn,
                             )
                             else -> M3SettingsPage(
                                 games = games,

@@ -391,6 +391,8 @@ class EmulatorActivity : ComponentActivity() {
     // Wireless link with a phone nearby (GB/GBC/GBA trades and battles).
     private var localLink: LocalLink? = null
     private var menuStartPage by mutableStateOf<String?>(null)
+    /** Powered on with no game, on the console's own menu: no resume, play time or achievements. */
+    private var systemMenu = false
 
     // Play time: counted only while the game is actually running on screen.
     private var runningSince = 0L
@@ -424,6 +426,7 @@ class EmulatorActivity : ComponentActivity() {
             return
         }
         currentCoreId = coreId
+        systemMenu = intent.getBooleanExtra(EXTRA_SYSTEM_MENU, false)
         challengeBanner = intent.getStringExtra(EXTRA_CHALLENGE_TITLE)?.takeIf { it.isNotBlank() }
         game = Game.fromJson(JSONObject(gameJson))
         system = game.system ?: run { finish(); return }
@@ -551,7 +554,7 @@ class EmulatorActivity : ComponentActivity() {
         val patchPath = intent.getStringExtra(EXTRA_PATCH_PATH)
         val patchName = intent.getStringExtra(EXTRA_PATCH_NAME)
         val patchFormatLabel = intent.getStringExtra(EXTRA_PATCH_FORMAT)
-        raSessionHardcore = settings.raProfile.value != null && settings.raHardcore.value &&
+        raSessionHardcore = !systemMenu && settings.raProfile.value != null && settings.raHardcore.value &&
             externalState == null && requested == null && cheats.none { it.enabled }
         var bootNotice: String? = null
         var resolvedProfile: com.retrohero.app.data.HardwareProfile? = null
@@ -617,7 +620,7 @@ class EmulatorActivity : ComponentActivity() {
             val gfx = gamePrefs.graphicsConfig(system.id, com.retrohero.app.data.GraphicsCoreOptions.is3DCore(coreId))
             graphicsConfig = gfx
             com.retrohero.app.data.CoreTuning.defaultsFor(coreId).forEach { (k, v) -> NativeBridge.setOption(k, v) }
-            if (settings.realBootScreen) {
+            if (settings.realBootScreen || systemMenu) {
                 val gcIpl = coreId == "dolphin" && system.id == "gc" &&
                     runCatching { com.retrohero.app.data.GameCubeIpl.readyFor(File(romPath), paths.system, paths.saves) }.getOrDefault(false)
                 com.retrohero.app.data.BootScreen.options(coreId, { File(paths.system, it).exists() }, gcIpl)
@@ -626,6 +629,10 @@ class EmulatorActivity : ComponentActivity() {
             prof.coreOptions.forEach { (k, v) -> NativeBridge.setOption(k, v) }
             com.retrohero.app.data.GraphicsCoreOptions.optionsFor(coreId, gfx).forEach { (k, v) -> NativeBridge.setOption(k, v) }
             optionsStore.load().forEach { (k, v) -> NativeBridge.setOption(k, v) }
+            // The menu needs the real BIOS and its full boot, whatever this core is normally set to.
+            if (systemMenu) {
+                com.retrohero.app.data.SystemMenu.planFor(system.id)?.options?.forEach { (k, v) -> NativeBridge.setOption(k, v) }
+            }
             if (DsDualScreen.isDs(system.id)) {
                 val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                 dsLayout = gamePrefs.dsLayout(game.id, land)
@@ -649,7 +656,9 @@ class EmulatorActivity : ComponentActivity() {
             if (!loaded) {
                 return@withContext NativeBridge.getLastError()
             }
-            if (externalState != null) {
+            if (systemMenu) {
+                // Always a fresh power-on.
+            } else if (externalState != null) {
                 loadStateTracked(externalState.absolutePath)
             } else {
                 val resumeSlot = when {
@@ -713,7 +722,7 @@ class EmulatorActivity : ComponentActivity() {
         syncGyroSteering()
         bootNotice?.let { toast(it) }
         startClock()
-        startRetroAchievements(romPath)
+        if (!systemMenu) startRetroAchievements(romPath)
     }
 
     private fun applyVisualMode(newMode: com.retrohero.app.data.VisualMode) {
@@ -1194,6 +1203,7 @@ class EmulatorActivity : ComponentActivity() {
         if (secs <= 0 && !pendingSession) return
         val newSession = pendingSession
         pendingSession = false
+        if (systemMenu) return
         runCatching { PlayTime.add(paths.playtimeFile(game), secs, newSession) }
     }
 
@@ -1939,7 +1949,7 @@ class EmulatorActivity : ComponentActivity() {
         stopClock()
         shutDown = true
         NativeBridge.setPaused(true)
-        if (settings.autoSave) {
+        if (settings.autoSave && !systemMenu) {
             if (NativeBridge.saveState(paths.stateFile(game, AppPaths.AUTO_SLOT).absolutePath)) {
                 gamePrefs.setStateCore(game.id, AppPaths.AUTO_SLOT, activeCoreId)
             }
@@ -4788,6 +4798,7 @@ class EmulatorActivity : ComponentActivity() {
         private const val EXTRA_PATCH_NAME = "patch_name"
         private const val EXTRA_PATCH_FORMAT = "patch_format"
         private const val EXTRA_OPEN_WIRELESS = "open_wireless"
+        private const val EXTRA_SYSTEM_MENU = "system_menu"
 
         /** [slot] or [statePath]: resume from a save state instead of the usual auto-resume. */
         fun intent(
@@ -4802,6 +4813,7 @@ class EmulatorActivity : ComponentActivity() {
             patchPath: String? = null,
             patchName: String? = null,
             patchFormat: String? = null,
+            systemMenu: Boolean = false,
         ) =
             Intent(context, EmulatorActivity::class.java)
                 .putExtra(EXTRA_GAME, game.toJson().toString())
@@ -4815,6 +4827,7 @@ class EmulatorActivity : ComponentActivity() {
                     if (!patchPath.isNullOrBlank()) putExtra(EXTRA_PATCH_PATH, patchPath)
                     if (!patchName.isNullOrBlank()) putExtra(EXTRA_PATCH_NAME, patchName)
                     if (!patchFormat.isNullOrBlank()) putExtra(EXTRA_PATCH_FORMAT, patchFormat)
+                    if (systemMenu) putExtra(EXTRA_SYSTEM_MENU, true)
                 }
     }
 

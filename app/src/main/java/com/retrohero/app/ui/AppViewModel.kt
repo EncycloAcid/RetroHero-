@@ -628,6 +628,58 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         else _launch.value = LaunchState.NeedsCore(game, core, slot, patch)
     }
 
+    /**
+     * Powers [system] on with no game so it lands on its own menu (DS menu, PS1 memory card screen…).
+     * Uses only BIOS files the user already added.
+     */
+    fun powerOn(system: GameSystem) {
+        val menu = com.retrohero.app.data.SystemMenu
+        val plan = menu.planFor(system.id) ?: run {
+            _launch.value = LaunchState.Error(menu.unsupportedReason(system.id) ?: "${system.name} has no menu to start into.")
+            return
+        }
+        val missing = menu.missing(plan) { java.io.File(app.paths.system, it).isFile }
+        if (missing.isNotEmpty()) {
+            val names = missing.joinToString(", ") { group -> group.joinToString(" or ") { it.substringAfterLast('/') } }
+            _launch.value = LaunchState.Error(
+                "The ${system.shortName} ${plan.label.replaceFirstChar { it.lowercase() }} needs your own BIOS: $names. " +
+                    "Add it in Settings → BIOS files, then try again.",
+            )
+            return
+        }
+        val coreId = menu.coreFor(plan, settings.coreFor(system)?.id)
+        val core = system.cores.firstOrNull { it.id == coreId } ?: com.retrohero.app.data.CoreInfo(coreId, coreId, "")
+        viewModelScope.launch {
+            try {
+                if (!core.builtIn && !app.cores.isInstalled(core.id)) {
+                    val placeholder = menu.menuGame(system, java.io.File("menu.bin"))
+                    _launch.value = LaunchState.Downloading(placeholder, core)
+                    app.cores.download(core.id)?.let { error("Couldn't download ${core.displayName}: $it") }
+                }
+                val content = withContext(Dispatchers.IO) {
+                    menu.content(plan, app.paths.system, java.io.File(app.paths.romCache, "sysmenu"))
+                }
+                val game = menu.menuGame(system, content)
+                val corePathStr = if (core.builtIn) "builtin://${core.id}"
+                else (app.cores.coreFile(core.id) ?: error("Core not installed")).absolutePath
+                _launch.value = null
+                if (plan.experimental) say("Trying the ${system.shortName} menu. This one is experimental and may not start.")
+                _launchIntents.send(
+                    EmulatorActivity.intent(
+                        context = app,
+                        game = game,
+                        coreId = core.id,
+                        corePath = corePathStr,
+                        romPath = content.absolutePath,
+                        systemMenu = true,
+                    ),
+                )
+            } catch (e: Exception) {
+                _launch.value = LaunchState.Error(e.message ?: "Couldn't start the ${system.shortName} menu.")
+            }
+        }
+    }
+
     /** Save-state slots that exist for [game], newest first: slot to last-modified time. */
     fun saveSlots(game: Game): List<Pair<Int, Long>> =
         (listOf(AppPaths.AUTO_SLOT) + (1..4)).mapNotNull { slot ->

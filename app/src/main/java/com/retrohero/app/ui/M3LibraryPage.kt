@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -122,6 +123,8 @@ internal fun M3LibraryPage(
     scanProgress: String = "",
     scanFound: () -> Int = { 0 },
     onRescan: () -> Unit = {},
+    /** Power the selected console on with no game, to its own menu. */
+    onPowerOn: (GameSystem) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val inset = LocalToolbarInset.current
@@ -421,6 +424,9 @@ internal fun M3LibraryPage(
                         count = filtered.size,
                         onShuffle = { filtered.randomOrNull()?.let(onQuickPlay) },
                         onClear = { onSelectSystem(null) },
+                        onPowerOn = if (com.retrohero.app.data.SystemMenu.planFor(sys.id) != null) {
+                            { onPowerOn(sys) }
+                        } else null,
                     )
                 }
             }
@@ -666,6 +672,7 @@ private fun M3ConsoleSpotlightBanner(
     count: Int,
     onShuffle: () -> Unit,
     onClear: () -> Unit,
+    onPowerOn: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
@@ -715,6 +722,23 @@ private fun M3ConsoleSpotlightBanner(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (onPowerOn != null) {
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(cs.primary)
+                            .clickable(onClick = onPowerOn),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.PowerSettingsNew,
+                            contentDescription = "Power on ${system.shortName} to its menu",
+                            tint = cs.onPrimary,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
                 if (count > 0) {
                     Box(
                         Modifier

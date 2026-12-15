@@ -199,6 +199,13 @@ bool Frontend::loadGame(const std::string &romPath, const std::string &sramPath)
 
     auto tryLoad = [&](const std::string &path) -> bool {
         romPath_ = path;
+        // System menu: power on with no game so the console stays on its own menu.
+        static const std::string kNoContent = ".rhmenu";
+        if (path.size() >= kNoContent.size() &&
+            path.compare(path.size() - kNoContent.size(), kNoContent.size(), kNoContent) == 0) {
+            LOGI("Booting with no content (system menu)");
+            return core_.load_game(nullptr);
+        }
         retro_game_info game{};
         game.path = romPath_.c_str();
         if (!sys.need_fullpath) {

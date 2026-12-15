@@ -335,6 +335,7 @@ private fun M3ExpressiveHost(vm: AppViewModel) {
         onDismissToast = { toastMessage = null },
         onPlay = { g, slot -> vm.play(g, slot) },
         onShufflePlay = { vm.playRandom() },
+        onPowerOn = { vm.powerOn(it) },
         onToggleFavorite = { g -> vm.toggleFavorite(g) },
         onSetShelfStatus = { g, status -> vm.setShelfStatus(g, status) },
         onSelectCore = { g, core ->
