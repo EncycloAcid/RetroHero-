@@ -165,6 +165,11 @@ class Settings(context: Context) {
         else putString("delta_skin_$systemId", identifier)
     }
 
+    /** Internet link relay address; the build's default until the player changes it ("" = none). */
+    var linkRelay: String
+        get() = prefs.getString("link_relay", null) ?: com.retrohero.app.BuildConfig.LINK_RELAY
+        set(v) = prefs.edit { putString("link_relay", v) }
+
     /** Source language code (e.g. "ja", "es", "fr") for in-game on-device translation. */
     var translateSourceLang: String
         get() = prefs.getString("translate_source_lang", "ja") ?: "ja"

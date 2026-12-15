@@ -29,7 +29,7 @@ import java.io.File
 /** The in-game Wireless page in its main states, side by side. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w1720dp-h900dp-night-xhdpi")
+@Config(sdk = [36], qualifiers = "w2752dp-h900dp-night-xhdpi")
 class WirelessPanelShotTest {
     @get:Rule val compose = createComposeRule()
 
@@ -46,6 +46,12 @@ class WirelessPanelShotTest {
             LinkState.Linked("Gary's Pixel 8", "Pokémon Blue", host = true) to false,
             LinkState.Idle to true,
         )
+        // Internet: setting up the relay, the online choices, an open room, linked.
+        val online: List<Pair<LinkState, String>> = listOf(
+            LinkState.Idle to "",
+            LinkState.Idle to "https://retrohero-relay.ash.workers.dev",
+            LinkState.Hosting(null, "K7Q42M", "https://retrohero-relay.ash.workers.dev") to "https://retrohero-relay.ash.workers.dev",
+        )
         compose.setContent {
             RetroHeroTheme {
                 Row(Modifier.background(MaterialTheme.colorScheme.surface)) {
@@ -60,6 +66,25 @@ class WirelessPanelShotTest {
                                         needsCore = needsCore,
                                         onSwitchCore = {}, onHost = {}, onSearch = {}, onJoin = {}, onJoinCode = {},
                                         onLeave = {}, onBackToGame = {},
+                                    )
+                                    Box(Modifier.padding(top = 16.dp)) { WirelessHudPill(state, onClick = {}) }
+                                }
+                            }
+                        }
+                    }
+                    online.forEach { (state, relay) ->
+                        Box(Modifier.width(344.dp).fillMaxHeight().padding(8.dp)) {
+                            Surface(shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                                Column(Modifier.padding(18.dp)) {
+                                    WirelessPanel(
+                                        family = LinkFamily.GB,
+                                        state = state,
+                                        rooms = emptyList(),
+                                        needsCore = false,
+                                        onSwitchCore = {}, onHost = {}, onSearch = {}, onJoin = {}, onJoinCode = {},
+                                        onLeave = {}, onBackToGame = {},
+                                        relay = relay,
+                                        startOnline = true,
                                     )
                                     Box(Modifier.padding(top = 16.dp)) { WirelessHudPill(state, onClick = {}) }
                                 }

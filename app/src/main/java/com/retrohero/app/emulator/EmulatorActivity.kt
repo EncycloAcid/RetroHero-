@@ -4958,6 +4958,7 @@ class EmulatorActivity : ComponentActivity() {
         // GBA linking needs a core with the netpacket interface (gpSP); GB/GBC needs Gambatte.
         val needsCore = activeCoreId != link.family.coreId ||
             (link.family.usesNetpacket && !NativeBridge.linkSupported())
+        var relay by remember { mutableStateOf(settings.linkRelay) }
         LaunchedEffect(state) {
             if (state is LinkState.Linked) {
                 // Both phones must run at real speed.
@@ -4980,6 +4981,22 @@ class EmulatorActivity : ComponentActivity() {
                 onJoinCode = { code -> LinkProtocol.parseAddress(code)?.let { (h, p) -> link.joinAddress(h, p) } },
                 onLeave = { link.leave() },
                 onBackToGame = { setMenu(false) },
+                relay = relay,
+                onSetRelay = { settings.linkRelay = it; relay = it },
+                onHostOnline = { link.hostOnline(relay) },
+                onJoinOnline = { code, r -> link.joinOnline(r, code) },
+                onShareInvite = { code ->
+                    val text = RelayCodes.invite(code, relay, game.title)
+                    runCatching {
+                        startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
+                                "Send invite",
+                            ),
+                        )
+                    }
+                },
+                startOnline = (state as? LinkState.Hosting)?.code != null,
             )
         }
     }
