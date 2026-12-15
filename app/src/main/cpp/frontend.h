@@ -11,6 +11,7 @@
 #include "audio_output.h"
 #include "hw_renderer.h"
 #include "libretro.h"
+#include "link_transport.h"
 #include "rollback_netplay.h"
 #include "video_output.h"
 
@@ -111,6 +112,17 @@ public:
     void netplayStop();
     void netplayPushRemoteInput(uint32_t frame, uint32_t buttonsMask);
     RollbackTelemetry netplayTelemetry() const;
+
+    // Wireless link (two phones). linkAttach hands over a connected socket for cores with the
+    // netpacket interface (gpSP); linkLock keeps rewind/run-ahead/fast-forward off for cores
+    // that open their own link socket (Gambatte's network Game Link).
+    bool linkSupported() const { return link_.hasInterface(); }
+    void linkAttach(int fd, bool host) { link_.attach(fd, host); }
+    void linkDetach() { link_.detach(); }
+    int linkStatus() const { return link_.status(); }
+    uint64_t linkBytes() const { return link_.bytesIn() + link_.bytesOut(); }
+    void setLinkLock(bool on) { linkLock_ = on; }
+    bool linked() const { return link_.active() || linkLock_.load(); }
 
     void setWindow(ANativeWindow *window);
     void setFilter(int filter);
@@ -224,6 +236,8 @@ private:
     std::atomic<uint32_t> buttons_[4]{};
     std::atomic<uint32_t> localNetplayButtons_{0};
     RollbackEngine rollback_;
+    LinkTransport link_;
+    std::atomic<bool> linkLock_{false};
     std::vector<uint8_t> rollbackScratch_;
     std::atomic<int16_t> analog_[4][2][2]{};
     std::atomic<int16_t> pointerX_{0}, pointerY_{0};

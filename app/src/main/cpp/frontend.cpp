@@ -541,6 +541,16 @@ void Frontend::runLoop() {
 }
 
 void Frontend::runFrameLocked() {
+    // Wireless link: deliver what the other phone sent, then run exactly one real frame.
+    // Rewind and run-ahead would replay frames and send link data twice, so they stay off.
+    link_.pump();
+    if (link_.active() || linkLock_.load(std::memory_order_relaxed)) {
+        activeRunAhead_.store(0, std::memory_order_relaxed);
+        core_.run();
+        link_.afterRun();
+        return;
+    }
+
     if (rollback_.isActive() && core_.serialize_size && core_.serialize && core_.unserialize) {
         activeRunAhead_.store(0, std::memory_order_relaxed);
         const size_t sz = core_.serialize_size();
@@ -707,7 +717,8 @@ void Frontend::setPaused(bool paused) {
 
 void Frontend::setFastForward(bool enabled, float speed) {
     ffSpeed_ = speed < 1.0f ? 1.0f : speed;
-    fastForward_ = enabled;
+    // Both phones must run at real speed while linked.
+    fastForward_ = enabled && !linked();
     vsyncCv_.notify_all();
 }
 
@@ -822,6 +833,8 @@ void Frontend::shutdown(const std::string &sramPath) {
     }
     if (coreInitialized_) core_.deinit();
     coreInitialized_ = false;
+    link_.reset();
+    linkLock_ = false;
     // The core library is intentionally not dlclose()d: many cores do not
     // tolerate being unloaded, and the game process exits right after.
 }
@@ -1187,6 +1200,9 @@ bool Frontend::environment(unsigned cmd, void *data) {
         }
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
             *static_cast<bool *>(data) = optionsDirty_.exchange(false);
+            return true;
+        case RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE:
+            link_.setInterface(static_cast<const retro_netpacket_callback *>(data));
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY:
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK:

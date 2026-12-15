@@ -11,6 +11,7 @@ add_library(retrohero SHARED
         video_output.cpp
         hw_renderer.cpp
         rollback_netplay.cpp
+        link_transport.cpp
         builtin_herobox16.cpp
         builtin_chip8.cpp
         builtin_nes.cpp)

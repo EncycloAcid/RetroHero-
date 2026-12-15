@@ -3,6 +3,8 @@
 
     <!-- Downloading emulator cores and box art. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Wireless link: finding rooms on the local Wi-Fi (mDNS) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- NFC cartridges: tap a tag to launch a game, or write one from a game's page. -->
     <uses-permission android:name="android.permission.NFC" />

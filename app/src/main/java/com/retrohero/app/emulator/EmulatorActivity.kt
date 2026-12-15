@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.CellTower
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -387,6 +388,10 @@ class EmulatorActivity : ComponentActivity() {
     // #10 3-Second Mobile Rollback Netplay
     private val netplaySession by lazy { RollbackNetplaySession(lifecycleScope) }
 
+    // Wireless link with a phone nearby (GB/GBC/GBA trades and battles).
+    private var localLink: LocalLink? = null
+    private var menuStartPage by mutableStateOf<String?>(null)
+
     // Play time: counted only while the game is actually running on screen.
     private var runningSince = 0L
     private var pendingSession = true
@@ -422,6 +427,12 @@ class EmulatorActivity : ComponentActivity() {
         challengeBanner = intent.getStringExtra(EXTRA_CHALLENGE_TITLE)?.takeIf { it.isNotBlank() }
         game = Game.fromJson(JSONObject(gameJson))
         system = game.system ?: run { finish(); return }
+        localLink = LinkFamily.forSystem(system.id)?.let { fam ->
+            val player = runCatching {
+                android.provider.Settings.Global.getString(contentResolver, "device_name")
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: android.os.Build.MODEL
+            LocalLink(this, lifecycleScope, fam, player, game.title)
+        }
         com.retrohero.app.data.CrashReporter.setBreadcrumb(
             this,
             "Game: ${game.title} (${game.fileName})\nSystem: ${system.id}\nCore: $coreId\nCore file: ${java.io.File(corePath).name}",
@@ -694,6 +705,11 @@ class EmulatorActivity : ComponentActivity() {
         NativeBridge.start()
         started = true
         phase = Phase.Running
+        if (intent.getBooleanExtra(EXTRA_OPEN_WIRELESS, false) && localLink != null) {
+            intent.removeExtra(EXTRA_OPEN_WIRELESS)
+            menuStartPage = "wireless"
+            setMenu(true)
+        }
         syncGyroSteering()
         bootNotice?.let { toast(it) }
         startClock()
@@ -906,11 +922,17 @@ class EmulatorActivity : ComponentActivity() {
         synchronized(det) { det.quiet(SystemClock.elapsedRealtime()) }
     }
 
-    private fun loadStateTracked(path: String): Boolean =
-        NativeBridge.loadState(path).also {
+    private fun loadStateTracked(path: String): Boolean {
+        if (localLink?.isLinked == true) {
+            // Jumping to another moment would knock the two linked games out of step.
+            toast("Disconnect the wireless link to load a save state")
+            return false
+        }
+        return NativeBridge.loadState(path).also {
             quietGameEvents()
             deathRetry = null
         }
+    }
 
     private fun resetTracked() {
         NativeBridge.reset()
@@ -1909,6 +1931,7 @@ class EmulatorActivity : ComponentActivity() {
         narrator = null
         readAloudOn = false
         netplaySession.stop()
+        localLink?.leave()
         stopVsyncFeed()
         gyroController?.stop()
         raJob?.cancel()
@@ -2327,6 +2350,10 @@ class EmulatorActivity : ComponentActivity() {
                 ) {
                     if (npState.phase != NetplayPhase.IDLE && npState.phase != NetplayPhase.ERROR) {
                         NetplayHudPill(state = npState, onClick = { setMenu(true) })
+                    }
+                    localLink?.let { link ->
+                        val linkState by link.state.collectAsState()
+                        WirelessHudPill(state = linkState, onClick = { menuStartPage = "wireless"; setMenu(true) })
                     }
                     if (challengeRecording) {
                         ChallengeRecordingPill(
@@ -2899,7 +2926,8 @@ class EmulatorActivity : ComponentActivity() {
 
     @Composable
     private fun PauseMenu() {
-        var page by remember { mutableStateOf("main") }
+        var page by remember { mutableStateOf(menuStartPage ?: "main") }
+        LaunchedEffect(Unit) { menuStartPage = null }
         val cs = MaterialTheme.colorScheme
         Box(
             Modifier
@@ -2970,6 +2998,7 @@ class EmulatorActivity : ComponentActivity() {
                             "skin" -> DeltaSkinPage { page = "main" }
                             "share" -> ShareMomentPage { page = "main" }
                             "netplay" -> NetplayPage { page = "main" }
+                            "wireless" -> WirelessPage { page = "main" }
                             else -> MainMenuPage { page = it }
                         }
                     }
@@ -3452,6 +3481,16 @@ class EmulatorActivity : ComponentActivity() {
                         Modifier.weight(1f),
                         active = challengeRecording || activeChallengeTitle != null,
                     ) { navigate("share") }
+                    if (localLink != null) {
+                        val linkState by localLink!!.state.collectAsState()
+                        CompactMenuTile(
+                            Icons.Rounded.CellTower,
+                            if (linkState is LinkState.Linked) "Linked" else "Wireless",
+                            Modifier.weight(1f),
+                            active = linkState is LinkState.Linked || linkState is LinkState.Hosting,
+                            accent = true,
+                        ) { navigate("wireless") }
+                    }
                     CompactMenuTile(
                         Icons.Rounded.Wifi,
                         "Netplay",
@@ -4748,6 +4787,7 @@ class EmulatorActivity : ComponentActivity() {
         private const val EXTRA_PATCH_PATH = "patch_path"
         private const val EXTRA_PATCH_NAME = "patch_name"
         private const val EXTRA_PATCH_FORMAT = "patch_format"
+        private const val EXTRA_OPEN_WIRELESS = "open_wireless"
 
         /** [slot] or [statePath]: resume from a save state instead of the usual auto-resume. */
         fun intent(
@@ -4894,6 +4934,67 @@ class EmulatorActivity : ComponentActivity() {
                     modifier = Modifier.weight(1f),
                 ) { Text("Load .rhclip") }
             }
+        }
+    }
+
+    @Composable
+    private fun WirelessPage(back: () -> Unit) {
+        val link = localLink ?: return
+        val state by link.state.collectAsState()
+        val rooms by link.rooms.collectAsState()
+        // GBA linking needs a core with the netpacket interface (gpSP); GB/GBC needs Gambatte.
+        val needsCore = activeCoreId != link.family.coreId ||
+            (link.family == LinkFamily.GBA && !NativeBridge.linkSupported())
+        LaunchedEffect(state) {
+            if (state is LinkState.Linked) {
+                // Both phones must run at real speed.
+                fastForwardToggle = false
+                fastForwardHeld = false
+                applyFastForward()
+            }
+        }
+        Column {
+            PageHeader("Wireless", back)
+            WirelessPanel(
+                family = link.family,
+                state = state,
+                rooms = rooms,
+                needsCore = needsCore,
+                onSwitchCore = { restartOnCore(link.family.coreId) },
+                onHost = { link.host() },
+                onSearch = { link.search() },
+                onJoin = { link.join(it) },
+                onJoinCode = { code -> LinkProtocol.parseAddress(code)?.let { (h, p) -> link.joinAddress(h, p) } },
+                onLeave = { link.leave() },
+                onBackToGame = { setMenu(false) },
+            )
+        }
+    }
+
+    /** Restarts this game on another core (keeping the battery save) and reopens Wireless. */
+    private fun restartOnCore(coreId: String) {
+        lifecycleScope.launch {
+            val cores = (application as com.retrohero.app.RetroHeroApp).cores
+            var file = withContext(Dispatchers.IO) { cores.coreFile(coreId) }
+            if (file == null) {
+                toast("Downloading ${com.retrohero.app.data.Systems.coreById(coreId)?.displayName ?: coreId}…")
+                val err = cores.download(coreId)
+                file = withContext(Dispatchers.IO) { cores.coreFile(coreId) }
+                if (file == null) {
+                    toast(err ?: "Couldn't download the emulator")
+                    return@launch
+                }
+            }
+            withContext(Dispatchers.IO) { shutdownCore() }
+            val next = Intent(intent)
+                .setClass(this@EmulatorActivity, EmulatorActivity::class.java)
+                .putExtra(EXTRA_CORE_ID, coreId)
+                .putExtra(EXTRA_CORE_PATH, file.absolutePath)
+                .putExtra(EXTRA_OPEN_WIRELESS, true)
+            next.removeExtra(EXTRA_LOAD_SLOT)
+            next.removeExtra(EXTRA_STATE_PATH)
+            startActivity(next)
+            finish()
         }
     }
 

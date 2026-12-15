@@ -314,6 +314,31 @@ JNIEXPORT jfloat JNICALL JNI_FN(consumeAudioHaptic)(JNIEnv *, jobject) {
     return Frontend::get().audio().consumeHapticEnergy();
 }
 
+JNIEXPORT jboolean JNICALL JNI_FN(linkSupported)(JNIEnv *, jobject) {
+    return Frontend::get().linkSupported();
+}
+
+/** Takes ownership of a connected socket fd (from ParcelFileDescriptor.detachFd). */
+JNIEXPORT void JNICALL JNI_FN(linkAttach)(JNIEnv *, jobject, jint fd, jboolean host) {
+    Frontend::get().linkAttach(fd, host);
+}
+
+JNIEXPORT void JNICALL JNI_FN(linkDetach)(JNIEnv *, jobject) {
+    Frontend::get().linkDetach();
+}
+
+/** [status (0 idle, 1 connected, 2 lost), bytes moved in KiB]. */
+JNIEXPORT jintArray JNICALL JNI_FN(linkStatus)(JNIEnv *env, jobject) {
+    jint vals[2] = {Frontend::get().linkStatus(), static_cast<jint>(Frontend::get().linkBytes() / 1024)};
+    jintArray arr = env->NewIntArray(2);
+    env->SetIntArrayRegion(arr, 0, 2, vals);
+    return arr;
+}
+
+JNIEXPORT void JNICALL JNI_FN(setLinkLock)(JNIEnv *, jobject, jboolean on) {
+    Frontend::get().setLinkLock(on);
+}
+
 JNIEXPORT jstring JNICALL JNI_FN(getLastError)(JNIEnv *env, jobject) {
     return env->NewStringUTF(Frontend::get().lastError().c_str());
 }

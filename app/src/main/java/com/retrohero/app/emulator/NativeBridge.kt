@@ -79,6 +79,14 @@ object NativeBridge {
     external fun netplayPollTelemetry(): IntArray
 
     external fun setOption(key: String, value: String)
+
+    // Wireless link (two phones on the same Wi-Fi). See LocalLink.
+    external fun linkSupported(): Boolean
+    external fun linkAttach(fd: Int, host: Boolean)
+    external fun linkDetach()
+    /** [status (0 idle, 1 connected, 2 lost), KiB moved]. */
+    external fun linkStatus(): IntArray
+    external fun setLinkLock(on: Boolean)
     external fun getOptions(): Array<String>
     external fun getAspectRatio(): Float
     /** Peak audio-driven haptic energy [0..1] detected since the previous poll. */
