@@ -21,6 +21,8 @@ class BiosManager(private val context: Context, private val paths: AppPaths) {
     data class InstallResult(val name: String, val verified: Boolean)
 
     private val known: List<BiosFile> = Systems.all.flatMap { it.bios }
+    private val knownVersion: String =
+        Integer.toHexString((known.joinToString("|") { it.fileName + it.md5 } + "|gc-ipl-crc").hashCode())
     private val byMd5: Map<String, BiosFile> = known.filter { it.md5 != null }.associateBy { it.md5!! }
 
     fun status(file: BiosFile): Status {
@@ -80,8 +82,14 @@ class BiosManager(private val context: Context, private val paths: AppPaths) {
         return listOf(place(file, target))
     }
 
+    /** A GameCube IPL dump (always named IPL.bin) is recognised by its CRC32. */
+    private fun gameCubeIpl(crc: Long, size: Long): BiosFile? =
+        if (size != GameCubeIpl.SIZE) null
+        else GameCubeIpl.fileForCrc(crc)?.let { n -> known.firstOrNull { it.fileName == n } }
+
     /** Matches by checksum first, then by file name. */
     private fun identify(file: File, name: String): BiosFile? =
+        (if (file.length() == GameCubeIpl.SIZE) gameCubeIpl(GameCubeIpl.crc32(file), file.length()) else null) ?:
         byMd5[md5(file)] ?: known.firstOrNull { it.fileName.equals(name, ignoreCase = true) }
 
     private fun place(src: File, target: BiosFile): InstallResult {
@@ -105,7 +113,10 @@ class BiosManager(private val context: Context, private val paths: AppPaths) {
         ) {
             src.copyTo(File(File(paths.system, "dc").apply { mkdirs() }, target.fileName), overwrite = true)
         }
-        val verified = target.md5 != null && md5(dest) == target.md5
+        // Dolphin reads the GameCube IPL from saves/User/GC/<region>/IPL.bin.
+        val isIpl = target.fileName == GameCubeIpl.NTSC_FILE || target.fileName == GameCubeIpl.PAL_FILE
+        if (isIpl) GameCubeIpl.sync(paths.system, paths.saves)
+        val verified = if (isIpl) GameCubeIpl.isKnownDump(dest) else target.md5 != null && md5(dest) == target.md5
         return InstallResult(target.fileName, verified)
     }
 
@@ -130,7 +141,11 @@ class BiosManager(private val context: Context, private val paths: AppPaths) {
      */
     fun scanFolder(tree: Uri, full: Boolean, progress: ((String) -> Unit)? = null): ScanReport {
         val scan = Scan(progress)
-        val seenFile = File(paths.system.parentFile ?: paths.system, "bios_scan_seen.txt")
+        // The list of known BIOS files is part of the name, so files skipped by an older version
+        // (such as GameCube IPLs) are read again once after an update adds support for them.
+        val seenDir = paths.system.parentFile ?: paths.system
+        val seenFile = File(seenDir, "bios_scan_seen_$knownVersion.txt")
+        seenDir.listFiles { f -> f.name.startsWith("bios_scan_seen") && f.name != seenFile.name }?.forEach { it.delete() }
         val seen = if (full) HashSet() else runCatching { seenFile.readLines().toHashSet() }.getOrDefault(HashSet())
         val nowSeen = HashSet<String>()
         val resolver = context.contentResolver
@@ -190,6 +205,7 @@ class BiosManager(private val context: Context, private val paths: AppPaths) {
         val tmp = File(context.cacheDir, "bios_scan_${System.nanoTime()}")
         try {
             val digest = MessageDigest.getInstance("MD5")
+            val crc = java.util.zip.CRC32()
             var total = 0L
             tmp.outputStream().use { out ->
                 val buf = ByteArray(64 * 1024)
@@ -199,16 +215,19 @@ class BiosManager(private val context: Context, private val paths: AppPaths) {
                     total += n
                     if (total > MAX_BIOS_BYTES) return // too big to be a BIOS; the rest is skipped by the caller
                     digest.update(buf, 0, n)
+                    crc.update(buf, 0, n)
                     out.write(buf, 0, n)
                 }
             }
             scan.checked++
             val sum = digest.digest().joinToString("") { "%02x".format(it) }
-            val byChecksum = byMd5[sum]
+            val byChecksum = byMd5[sum] ?: gameCubeIpl(crc.value, total)
             val target = byChecksum ?: known.firstOrNull { it.fileName.equals(name, ignoreCase = true) } ?: return
             val key = target.fileName.lowercase()
             val dest = File(paths.system, target.fileName)
-            if (dest.exists() && (dest.length() == total && md5(dest) == sum)) {
+            val iplAlreadyGood = target.fileName.let { it == GameCubeIpl.NTSC_FILE || it == GameCubeIpl.PAL_FILE } &&
+                dest.exists() && GameCubeIpl.isKnownDump(dest)
+            if (dest.exists() && (dest.length() == total && md5(dest) == sum) || iplAlreadyGood) {
                 if (key !in scan.placed) { scan.alreadyInstalled++; scan.placed += key }
                 return
             }
@@ -231,6 +250,7 @@ class BiosManager(private val context: Context, private val paths: AppPaths) {
         File(File(paths.system, "fbneo"), name).delete()
         File(File(paths.system, "pcsx2/bios"), name).delete()
         File(File(paths.system, "dc"), name).delete()
+        GameCubeIpl.removeCopies(name, paths.saves)
     }
 
     private fun displayName(uri: Uri): String? =

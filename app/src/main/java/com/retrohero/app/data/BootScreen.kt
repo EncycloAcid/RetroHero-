@@ -20,7 +20,7 @@ object BootScreen {
      * Overrides for [coreId]. [has] says whether a file exists in the system folder.
      * Applied after the app's speed defaults and before the user's own per-core option edits.
      */
-    fun options(coreId: String, has: (String) -> Boolean): Map<String, String> = when (coreId) {
+    fun options(coreId: String, has: (String) -> Boolean, gameCubeIplReady: Boolean = false): Map<String, String> = when (coreId) {
         // PlayStation 2: LRPS2 needs a BIOS to run at all; fast boot skips the PS2 towers intro.
         "pcsx2" -> mapOf("pcsx2_fastboot" to "disabled")
         // PlayStation: PCSX ReARMed falls back to its HLE BIOS when none is installed.
@@ -41,6 +41,12 @@ object BootScreen {
         )
         // Dreamcast: the swirl only plays from a real dc_boot.bin, not the HLE BIOS.
         "flycast" -> if (has("dc_boot.bin") || has("dc/dc_boot.bin")) mapOf("reicast_hle_bios" to "disabled") else emptyMap()
+        // GameCube: Dolphin won't start a disc at all when this is off and the game's region has no
+        // IPL, so the caller checks the disc region against the installed dumps (GameCubeIpl).
+        "dolphin" -> if (gameCubeIplReady) mapOf("dolphin_skip_gc_bios" to "disabled") else emptyMap()
+        // Saturn: YabaSanshiro, Beetle Saturn and Ymir always run the real BIOS, Saturn logo and
+        // all; only YabaSanshiro's debug HLE BIOS (which skips it) needs turning off.
+        "yabasanshiro" -> mapOf("yabasanshiro_force_hle_bios" to "disabled")
         else -> emptyMap()
     }
 
@@ -48,5 +54,6 @@ object BootScreen {
     val supportedCores: Set<String> = setOf(
         "pcsx2", "pcsx_rearmed", "mednafen_psx_hw", "mednafen_psx", "melondsds", "melonds",
         "mgba", "gpsp", "gambatte", "genesis_plus_gx", "genesis_plus_gx_wide", "flycast",
+        "dolphin", "yabasanshiro",
     )
 }

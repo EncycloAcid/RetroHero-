@@ -607,7 +607,9 @@ class EmulatorActivity : ComponentActivity() {
             graphicsConfig = gfx
             com.retrohero.app.data.CoreTuning.defaultsFor(coreId).forEach { (k, v) -> NativeBridge.setOption(k, v) }
             if (settings.realBootScreen) {
-                com.retrohero.app.data.BootScreen.options(coreId) { File(paths.system, it).exists() }
+                val gcIpl = coreId == "dolphin" && system.id == "gc" &&
+                    runCatching { com.retrohero.app.data.GameCubeIpl.readyFor(File(romPath), paths.system, paths.saves) }.getOrDefault(false)
+                com.retrohero.app.data.BootScreen.options(coreId, { File(paths.system, it).exists() }, gcIpl)
                     .forEach { (k, v) -> NativeBridge.setOption(k, v) }
             }
             prof.coreOptions.forEach { (k, v) -> NativeBridge.setOption(k, v) }

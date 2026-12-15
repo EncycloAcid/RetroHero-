@@ -345,6 +345,10 @@ object Systems {
             thumbnailDb = "Nintendo - GameCube",
             layout = Layouts.gc, color = Color(0xFF5E35B1),
             folderHints = setOf("gc", "ngc", "gamecube", "nintendo gamecube"),
+            bios = listOf(
+                BiosFile(GameCubeIpl.NTSC_FILE, "GameCube BIOS, US/Japan (any NTSC IPL.bin) — optional, plays the GameCube intro", false),
+                BiosFile(GameCubeIpl.PAL_FILE, "GameCube BIOS, Europe (any PAL IPL.bin) — optional, plays the GameCube intro", false),
+            ),
         ),
         GameSystem(
             id = "wii", name = "Nintendo Wii", shortName = "Wii", manufacturer = "Nintendo",

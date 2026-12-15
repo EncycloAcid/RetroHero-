@@ -39,6 +39,6 @@ class BootScreenTest {
 
     @Test fun unsupportedCoreIsUntouched() {
         assertTrue(BootScreen.options("snes9x", with("anything")).isEmpty())
-        BootScreen.supportedCores.forEach { assertTrue(it, BootScreen.options(it, { true }).isNotEmpty()) }
+        BootScreen.supportedCores.forEach { assertTrue(it, BootScreen.options(it, { true }, gameCubeIplReady = true).isNotEmpty()) }
     }
 }
