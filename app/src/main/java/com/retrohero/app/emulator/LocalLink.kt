@@ -32,11 +32,14 @@ data class LinkRoom(val key: String, val player: String, val game: String, val f
 
 sealed interface LinkState {
     data object Idle : LinkState
-    /** This phone opened a room and waits for a friend. [address] is the manual-join code. */
-    data class Hosting(val address: String?) : LinkState
+    /**
+     * This phone opened a room and waits for a friend. [address] is the manual-join address on
+     * Wi-Fi; [code] the internet room code when the room is open through the relay.
+     */
+    data class Hosting(val address: String?, val code: String? = null, val relay: String? = null) : LinkState
     data object Searching : LinkState
     data class Connecting(val player: String) : LinkState
-    data class Linked(val player: String, val game: String, val host: Boolean) : LinkState
+    data class Linked(val player: String, val game: String, val host: Boolean, val online: Boolean = false) : LinkState
     data class Failed(val message: String) : LinkState
 }
 
@@ -76,6 +79,7 @@ class LocalLink(
     private val player: String,
     private val game: String,
     private val core: LinkCore = NativeLinkCore,
+    private val http: () -> okhttp3.OkHttpClient = { RelayChannel.httpClient() },
 ) {
     private val _state = MutableStateFlow<LinkState>(LinkState.Idle)
     val state: StateFlow<LinkState> = _state
@@ -92,6 +96,9 @@ class LocalLink(
     private var watchJob: Job? = null
     private val resolveLock = Mutex()
     private var ownServiceName: String? = null
+    /** Relay channels of an internet session (lobby, and Gambatte's for Game Boy). */
+    private val relays = java.util.concurrent.CopyOnWriteArrayList<RelayChannel>()
+    private var online = false
 
     val isLinked: Boolean get() = _state.value is LinkState.Linked
     /** The open room's lobby port (0 when not hosting). */
@@ -115,6 +122,73 @@ class LocalLink(
             val ip = localIpv4()
             _state.value = LinkState.Hosting(ip?.let { "$it:${srv.localPort}" })
             register(srv.localPort)
+            acceptGuests(srv, gbPort)
+        }
+    }
+
+    /**
+     * Opens a room on the internet relay at [relay]: friends anywhere join with the room code.
+     * The room itself is the same as on Wi-Fi, only reached through the relay on this phone.
+     */
+    fun hostOnline(relay: String) {
+        leave()
+        online = true
+        job = scope.launch(Dispatchers.IO) {
+            val srv = runCatching { ServerSocket(0, 4, InetAddress.getLoopbackAddress()) }.getOrElse {
+                _state.value = LinkState.Failed("Couldn't open a room: ${it.message}"); return@launch
+            }
+            server = srv
+            _state.value = LinkState.Connecting("the relay")
+            val client = http()
+            var code: String? = null
+            for (attempt in 0 until 5) {
+                val tryCode = RelayCodes.generate()
+                val lobby = RelayChannel(client, RelayCodes.channelUrl(relay, tryCode, "lobby", "host"), true, srv.localPort) { relayLost() }
+                when (val r = lobby.open()) {
+                    RelayChannel.Opened.Ok -> { relays += lobby; code = tryCode }
+                    is RelayChannel.Opened.Refused -> continue
+                    is RelayChannel.Opened.Failed -> {
+                        teardown(); _state.value = LinkState.Failed("Couldn't reach the relay (${r.message}). Check the relay address and your connection.")
+                        return@launch
+                    }
+                }
+                break
+            }
+            if (code == null) { teardown(); _state.value = LinkState.Failed("Couldn't get a room code. Try again."); return@launch }
+            val gbPort = if (family == LinkFamily.GB) LinkProtocol.GB_PORTS.random() else 0
+            if (family == LinkFamily.GB) {
+                val gb = RelayChannel(client, RelayCodes.channelUrl(relay, code, "gb", "host"), true, gbPort) { relayLost() }
+                if (gb.open() != RelayChannel.Opened.Ok) {
+                    teardown(); _state.value = LinkState.Failed("Couldn't reach the relay. Try again."); return@launch
+                }
+                relays += gb
+                LinkProtocol.gambatteServer(gbPort).forEach { (k, v) -> core.setOption(k, v) }
+                core.lock(true)
+            }
+            _state.value = LinkState.Hosting(null, code, relay)
+            acceptGuests(srv, gbPort)
+        }
+    }
+
+    private fun relayLost() {
+        if (!online) return
+        val s = _state.value
+        if (s is LinkState.Hosting || s is LinkState.Linked || s is LinkState.Connecting) {
+            scope.launch(Dispatchers.IO) {
+                if (_state.value is LinkState.Failed || _state.value is LinkState.Idle) return@launch
+                job?.cancel(); watchJob?.cancel()
+                val wasLinked = _state.value as? LinkState.Linked
+                teardown()
+                _state.value = LinkState.Failed(
+                    if (wasLinked != null) "${wasLinked.player} left the link, or the internet connection dropped"
+                    else "Lost the connection to the relay",
+                )
+            }
+        }
+    }
+
+    private suspend fun acceptGuests(srv: ServerSocket, gbPort: Int) {
+        kotlinx.coroutines.coroutineScope {
             while (isActive) {
                 val sock = runCatching { srv.accept() }.getOrNull() ?: break
                 runCatching { sock.tcpNoDelay = true; sock.soTimeout = 8000 }
@@ -201,7 +275,43 @@ class LocalLink(
         stopDiscovery()
         job?.cancel()
         _state.value = LinkState.Connecting(label)
+        job = scope.launch(Dispatchers.IO) { handshake(host, port, label) }
+    }
+
+    /** Joins a friend's internet room by its code, through the relay at [relay]. */
+    fun joinOnline(relay: String, code: String) {
+        leave()
+        online = true
+        val label = "room ${RelayCodes.pretty(code)}"
+        _state.value = LinkState.Connecting(label)
         job = scope.launch(Dispatchers.IO) {
+            val listener = runCatching { ServerSocket(0, 1, InetAddress.getLoopbackAddress()) }.getOrElse {
+                _state.value = LinkState.Failed("Couldn't start linking: ${it.message}"); return@launch
+            }
+            val lobby = RelayChannel(http(), RelayCodes.channelUrl(relay, code, "lobby", "guest"), false) { relayLost() }
+            when (val r = lobby.open()) {
+                RelayChannel.Opened.Ok -> relays += lobby
+                is RelayChannel.Opened.Refused -> {
+                    runCatching { listener.close() }; teardown()
+                    _state.value = LinkState.Failed(
+                        if (r.status == 409) "That room already has two players"
+                        else "No room with code ${RelayCodes.pretty(code)}. Check the code, and that your friend's room is still open.",
+                    )
+                    return@launch
+                }
+                is RelayChannel.Opened.Failed -> {
+                    runCatching { listener.close() }; teardown()
+                    _state.value = LinkState.Failed("Couldn't reach the relay (${r.message}). Check the relay address and your connection.")
+                    return@launch
+                }
+            }
+            lobby.spliceNext(listener)
+            handshake("127.0.0.1", listener.localPort, label, relay, code)
+        }
+    }
+
+    private suspend fun handshake(host: String, port: Int, label: String, relay: String? = null, code: String? = null) {
+        run {
             val sock = Socket()
             val reply = runCatching {
                 sock.tcpNoDelay = true
@@ -213,21 +323,42 @@ class LocalLink(
             when {
                 reply == null -> {
                     runCatching { sock.close() }
-                    _state.value = LinkState.Failed("Couldn't reach $label. Make sure both phones are on the same Wi-Fi or hotspot.")
+                    if (relay != null) teardown()
+                    _state.value = LinkState.Failed(
+                        if (relay != null) "Couldn't link with $label. Ask your friend to open a new room and try again."
+                        else "Couldn't reach $label. Make sure both phones are on the same Wi-Fi or hotspot.",
+                    )
                 }
                 !reply.ok -> {
                     runCatching { sock.close() }
+                    if (relay != null) teardown()
                     _state.value = LinkState.Failed(reply.reason.ifBlank { "$label turned the link down" })
                 }
                 else -> {
                     runCatching { sock.soTimeout = 0 }
-                    if (family == LinkFamily.GB) {
+                    if (family == LinkFamily.GB && relay != null && code != null) {
+                        // Gambatte connects to a port here, which the relay carries to the host's Gambatte.
+                        val bridge = LinkProtocol.GB_PORTS.shuffled().firstNotNullOfOrNull { p ->
+                            runCatching { ServerSocket(p, 1, InetAddress.getLoopbackAddress()) }.getOrNull()
+                        }
+                        val gb = RelayChannel(http(), RelayCodes.channelUrl(relay, code, "gb", "guest"), false) { relayLost() }
+                        if (bridge == null || gb.open() != RelayChannel.Opened.Ok) {
+                            runCatching { bridge?.close() }; runCatching { sock.close() }; teardown()
+                            _state.value = LinkState.Failed("Couldn't set up the Game Boy link through the relay")
+                            return
+                        }
+                        relays += gb
+                        gb.spliceNext(bridge)
+                        core.lock(true)
+                        delay(300)
+                        LinkProtocol.gambatteClient("127.0.0.1", bridge.localPort)!!.forEach { (k, v) -> core.setOption(k, v) }
+                    } else if (family == LinkFamily.GB) {
                         val ip = (sock.inetAddress as? Inet4Address)?.hostAddress ?: host
                         val opts = LinkProtocol.gambatteClient(ip, reply.gbPort)
                         if (opts == null) {
                             runCatching { sock.close() }
                             _state.value = LinkState.Failed("Game Boy linking needs an IPv4 Wi-Fi address")
-                            return@launch
+                            return
                         }
                         core.lock(true)
                         // Give the host's Gambatte a moment to open its port; it retries if not.
@@ -249,7 +380,7 @@ class LocalLink(
             core.lock(true)
             core.attach(sock, host)
         }
-        _state.value = LinkState.Linked(otherPlayer.ifBlank { "Friend" }, otherGame, host)
+        _state.value = LinkState.Linked(otherPlayer.ifBlank { "Friend" }, otherGame, host, online)
         watchJob = scope.launch(Dispatchers.IO) {
             if (family.usesNetpacket) {
                 // The core owns the connection; watch its status.
@@ -273,6 +404,7 @@ class LocalLink(
         watchJob?.cancel()
         watchJob = null
         teardown()
+        online = false
         _state.value = LinkState.Idle
         _rooms.value = emptyList()
     }
@@ -287,6 +419,9 @@ class LocalLink(
         core.lock(false)
         runCatching { peer?.close() }
         peer = null
+        val open = relays.toList()
+        relays.clear()
+        open.forEach { it.close() }
     }
 
     fun clearError() {
