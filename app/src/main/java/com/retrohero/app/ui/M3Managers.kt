@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -400,6 +402,9 @@ internal fun M3BiosManagerPage(
     onDownloadBiosLink: () -> Unit,
     onDeleteBios: (String) -> Unit,
     onBack: () -> Unit,
+    biosFolderName: String? = null,
+    onScanBiosFolder: () -> Unit = {},
+    onForgetBiosFolder: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val inset = LocalToolbarInset.current
@@ -452,6 +457,44 @@ internal fun M3BiosManagerPage(
                     Icon(Icons.Rounded.Link, null, tint = cs.onSecondaryContainer, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("From link", style = MaterialTheme.typography.labelLarge, color = cs.onSecondaryContainer)
+                }
+            }
+        }
+
+        // Folder scan: finds every BIOS in a folder (BIOS packs and zips inside it too), then keeps
+        // checking that folder for new files on each launch.
+        item(key = "bios_folder") {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(cs.surfaceContainerHigh)
+                    .clickable(onClick = onScanBiosFolder)
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Rounded.FolderOpen, null, tint = cs.primary, modifier = Modifier.size(22.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        if (biosFolderName == null) "Find BIOS files in a folder" else "Scan \"$biosFolderName\" again",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = cs.onSurface,
+                    )
+                    Text(
+                        if (biosFolderName == null) {
+                            "Pick a folder once. Every BIOS in it, in subfolders or inside zips such as a BIOS pack, is checked and installed."
+                        } else {
+                            "Checked for new BIOS files every time RetroHero starts. Tap to scan it all again or pick another folder."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                if (biosFolderName != null) {
+                    IconButton(onClick = onForgetBiosFolder) {
+                        Icon(Icons.Rounded.Close, "Stop checking this folder", tint = cs.onSurfaceVariant)
+                    }
                 }
             }
         }

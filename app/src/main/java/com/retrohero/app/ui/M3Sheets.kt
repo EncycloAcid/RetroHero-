@@ -734,7 +734,7 @@ internal fun M3DownloadDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (pct != null) LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth())
                         else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Text("${state.read / 1024} KB downloaded", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        if (state.read > 0) Text("${state.read / 1024} KB downloaded", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                     }
                 },
                 confirmButton = {},

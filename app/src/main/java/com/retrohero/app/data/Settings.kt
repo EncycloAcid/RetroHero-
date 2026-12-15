@@ -62,6 +62,14 @@ class Settings(context: Context) {
         else putString("ext_emu_${system.id}", emulatorId)
     }
 
+    /** Folder (a document tree URI) that is searched for BIOS files on every launch. */
+    private val _biosFolder = MutableStateFlow(prefs.getString("bios_folder", null))
+    val biosFolder: StateFlow<String?> = _biosFolder
+    fun setBiosFolder(uri: String?) {
+        prefs.edit { if (uri == null) remove("bios_folder") else putString("bios_folder", uri) }
+        _biosFolder.value = uri
+    }
+
     /** First-run onboarding has been finished or skipped. */
     var onboardingDone: Boolean
         get() = prefs.getBoolean("onboarding_done", false)

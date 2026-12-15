@@ -231,6 +231,12 @@ private fun M3ExpressiveHost(vm: AppViewModel) {
     val biosPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.importBios(uris)
     }
+    val biosFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) vm.scanBiosFolder(uri)
+    }
+    val biosFolder by vm.biosFolder.collectAsStateWithLifecycle()
+    // New or changed files in the BIOS folder are installed on every launch.
+    LaunchedEffect(Unit) { vm.rescanBiosFolder() }
     val backupCreator = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) vm.backUp(uri, includeBios = true)
     }
@@ -362,6 +368,9 @@ private fun M3ExpressiveHost(vm: AppViewModel) {
         onOpenDownload = { vm.openDownload(AppViewModel.DownloadKind.Game) },
         onOpenDownloadBios = { vm.openDownload(AppViewModel.DownloadKind.Bios) },
         onImportBios = { biosPicker.launch(arrayOf("*/*")) },
+        biosFolderName = biosFolder?.let { runCatching { com.retrohero.app.data.Saf.folderName(android.net.Uri.parse(it)) }.getOrNull() ?: "BIOS folder" },
+        onScanBiosFolder = { biosFolderPicker.launch(null) },
+        onForgetBiosFolder = vm::forgetBiosFolder,
         onDeleteBios = { name ->
             vm.deleteBios(name)
             vm.say("Removed $name")

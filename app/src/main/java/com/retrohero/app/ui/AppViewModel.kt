@@ -506,6 +506,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun cancelDownload() {
         downloadJob?.cancel()
         downloadJob = null
+        biosScanJob?.cancel()
         _download.value = null
     }
 
@@ -767,7 +768,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun importBios(uris: List<Uri>) {
         viewModelScope.launch(Dispatchers.IO) {
+            _download.value = DownloadState.Running(DownloadKind.Bios, 0, null, "Installing BIOS files…")
             val results = bios.import(uris)
+            if (results.isEmpty()) {
+                _download.value = DownloadState.Failed(DownloadKind.Bios, "No BIOS files RetroHero recognises were found.")
+            }
             _biosVersion.value++
             if (results.isNotEmpty()) {
                 _download.value = DownloadState.Done(
@@ -775,6 +780,81 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     if (results.size == 1) results[0].name else "${results.size} BIOS files installed",
                     results.joinToString("\n") { "${it.name} · ${if (it.verified) "verified ✓" else "unverified"}" },
                 )
+            }
+        }
+    }
+
+    val biosFolder = settings.biosFolder
+    private var biosScanJob: Job? = null
+
+    /** Remembers [uri] as the BIOS folder and installs every recognised BIOS in it (packs included). */
+    fun scanBiosFolder(uri: Uri) {
+        runCatching { app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val old = settings.biosFolder.value
+        if (old != null && old != uri.toString()) {
+            runCatching { app.contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+        settings.setBiosFolder(uri.toString())
+        runBiosScan(uri, full = true, quiet = false)
+    }
+
+    fun forgetBiosFolder() {
+        val old = settings.biosFolder.value ?: return
+        runCatching { app.contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        settings.setBiosFolder(null)
+    }
+
+    /** On launch: looks for new or changed files in the BIOS folder; speaks up only if it installed some. */
+    private var biosRescanned = false
+
+    fun rescanBiosFolder() {
+        if (biosRescanned) return
+        biosRescanned = true
+        val folder = settings.biosFolder.value ?: return
+        runBiosScan(Uri.parse(folder), full = false, quiet = true)
+    }
+
+    private fun runBiosScan(uri: Uri, full: Boolean, quiet: Boolean) {
+        if (biosScanJob?.isActive == true) return
+        biosScanJob = viewModelScope.launch(Dispatchers.IO) {
+            if (!quiet) _download.value = DownloadState.Running(DownloadKind.Bios, 0, null, "Looking for BIOS files…")
+            val job = coroutineContext[Job]
+            val report = runCatching {
+                bios.scanFolder(uri, full) { name ->
+                    if (job?.isActive == false) throw kotlinx.coroutines.CancellationException("BIOS scan cancelled")
+                    if (!quiet) _download.value = DownloadState.Running(DownloadKind.Bios, 0, null, "Checking $name")
+                }
+            }
+            _biosVersion.value++
+            report.onSuccess { r ->
+                val n = r.installed.size
+                when {
+                    n > 0 -> {
+                        val verified = r.installed.count { it.verified }
+                        val title = if (n == 1) "${r.installed[0].name} installed" else "$n BIOS files installed"
+                        if (quiet) {
+                            say(title)
+                        } else {
+                            _download.value = DownloadState.Done(
+                                DownloadKind.Bios,
+                                title,
+                                buildString {
+                                    append("$verified verified by checksum")
+                                    if (r.alreadyInstalled > 0) append(" · ${r.alreadyInstalled} already installed")
+                                    append("\n\n")
+                                    append(r.installed.joinToString("\n") { "${it.name} · ${if (it.verified) "verified ✓" else "unverified"}" })
+                                },
+                            )
+                        }
+                    }
+                    !quiet -> _download.value = if (r.alreadyInstalled > 0) {
+                        DownloadState.Done(DownloadKind.Bios, "Nothing new", "All ${r.alreadyInstalled} BIOS files in this folder are already installed.")
+                    } else {
+                        DownloadState.Failed(DownloadKind.Bios, "No BIOS files RetroHero recognises were found in this folder (checked ${r.filesChecked} files).")
+                    }
+                }
+            }.onFailure { e ->
+                if (!quiet && e !is kotlinx.coroutines.CancellationException) _download.value = DownloadState.Failed(DownloadKind.Bios, "Couldn't read the folder: ${e.message ?: e.javaClass.simpleName}")
             }
         }
     }
