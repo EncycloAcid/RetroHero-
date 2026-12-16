@@ -156,9 +156,9 @@ private fun shade(argb: Int, f: Float): Int = AndroidColor.argb(
 )
 
 /**
- * Draws the media through the rig's camera: shell-coloured silhouette slices through its thickness,
- * then the printed label (or the back) on the face turned toward the camera. Each layer is cut to
- * the part still outside the console, so it really goes into the slot.
+ * Draws the media through the rig's camera: its solid shell walls through its thickness, then the
+ * printed label (or the back) on the face turned toward the camera. Everything is cut to the part
+ * still outside the console, so it really goes into the slot.
  */
 private fun drawRiggedMedia(
     canvas: AndroidCanvas,
@@ -223,26 +223,9 @@ private fun drawRiggedMedia(
         return mx.setPolyToPoly(floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, tmp, 0, 4)
     }
 
-    // Thickness: slices from the far face to the near one.
-    tmp.fill(0f)
-    val thickPx = run {
-        val a = FloatArray(4)
-        toPx(pose.at(0f, 0.5f, -1f), a, 0)
-        toPx(pose.at(0f, 0.5f, 1f), a, 2)
-        kotlin.math.hypot(a[2] - a[0], a[3] - a[1])
-    }
-    val slices = (thickPx / 1.6f).roundToInt().coerceIn(2, 16)
-    for (i in 0..slices) {
-        val f = i / slices.toFloat()
-        val c = if (labelUp) -1f + 2f * f else 1f - 2f * f
-        val tone = if (i == slices / 2) 0.52f else 0.66f + 0.16f * f
-        layer(c, isBack = false) { mx ->
-            if (mapTo(silhouette, mx)) {
-                canvas.concat(mx)
-                paint.colorFilter = PorterDuffColorFilter(shade(shellArgb, tone), PorterDuff.Mode.SRC_IN)
-                canvas.drawBitmap(silhouette, 0f, 0f, paint)
-            }
-        }
+    // Thickness: solid walls from the outline of the near face back to the far one.
+    CartridgeShell.outlineOf(silhouette)?.let { outline ->
+        drawRiggedWalls(canvas, rig, pose, outline, labelUp, shellArgb, left, top, scale, paint)
     }
     // Printed face.
     val tex = if (labelUp) face else back
@@ -255,6 +238,109 @@ private fun drawRiggedMedia(
         }
     }
     paint.colorFilter = null
+}
+
+/**
+ * The shell's side walls: the cartridge outline at the near face joined to the same outline at the
+ * far face, each wall lit by the way it faces and cut where it has gone into the console.
+ */
+private fun drawRiggedWalls(
+    canvas: AndroidCanvas,
+    rig: MediaRig,
+    pose: MediaPose,
+    outline: CartridgeShell.Outline,
+    labelUp: Boolean,
+    shellArgb: Int,
+    left: Float,
+    top: Float,
+    scale: Float,
+    paint: Paint,
+) {
+    val n = outline.size
+    if (n < 3) return
+    val s = if (rig.flipLabel) -1f else 1f
+    val tlB = if (rig.flipLabel) 0f else 1f
+    // Outline point (0..1 of the picture) at depth c, on the same mapping the label uses.
+    fun world(fx: Float, fy: Float, c: Float): FloatArray {
+        val a = -s + 2f * s * fx
+        val b = tlB + (1f - 2f * tlB) * fy
+        return pose.at(a, b, c)
+    }
+    val cNear = if (labelUp) 1f else -1f
+    val nearW = Array(n) { world(outline.pts[it * 2], outline.pts[it * 2 + 1], cNear) }
+    val farW = Array(n) { world(outline.pts[it * 2], outline.pts[it * 2 + 1], -cNear) }
+    val m = rig.m
+    fun px(p: FloatArray, out: FloatArray, o: Int) {
+        MediaRigMath.project(rig, p, out, o)
+        out[o] = left + out[o] * scale
+        out[o + 1] = top + out[o + 1] * scale
+    }
+    fun depth(p: FloatArray) = m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]
+    val nearPx = FloatArray(n * 2)
+    val farPx = FloatArray(n * 2)
+    for (i in 0 until n) { px(nearW[i], nearPx, i * 2); px(farW[i], farPx, i * 2) }
+    if (abs(nearPx[0] - farPx[0]) + abs(nearPx[1] - farPx[1]) < 0.3f && n > 0) return
+    val capSign = if (CartridgeShell.area(nearPx) >= 0f) 1f else -1f
+    val normals = CartridgeShell.smoothNormals(nearPx, capSign)
+    val order = (0 until n).sortedByDescending { i ->
+        val j = (i + 1) % n
+        depth(nearW[i]) + depth(nearW[j]) + depth(farW[i]) + depth(farW[j])
+    }
+    val fill = CartridgeShell.fillPaint()
+    val stroke = CartridgeShell.strokePaint()
+    val path = AndroidPath()
+    val q = FloatArray(8)
+    val poly = FloatArray(32)
+    for (i in order) {
+        val j = (i + 1) % n
+        q[0] = nearPx[i * 2]; q[1] = nearPx[i * 2 + 1]
+        q[2] = nearPx[j * 2]; q[3] = nearPx[j * 2 + 1]
+        q[4] = farPx[j * 2]; q[5] = farPx[j * 2 + 1]
+        q[6] = farPx[i * 2]; q[7] = farPx[i * 2 + 1]
+        if (!CartridgeShell.facesCamera(q, capSign)) continue
+        val color = CartridgeShell.wallColor(shellArgb, normals[i * 2], normals[i * 2 + 1])
+        val kept = MediaRigMath.clip(rig, listOf(nearW[i], nearW[j], farW[j], farW[i]))
+        if (kept.size < 3) continue
+        path.reset()
+        for ((k, p) in kept.withIndex()) {
+            if (k >= 16) break
+            px(p, poly, k * 2)
+            if (k == 0) path.moveTo(poly[0], poly[1]) else path.lineTo(poly[k * 2], poly[k * 2 + 1])
+        }
+        path.close()
+        fill.color = color
+        canvas.drawPath(path, fill)
+        stroke.color = color
+        stroke.strokeWidth = 1.2f
+        canvas.drawPath(path, stroke)
+        // Parting seam round the middle of the shell.
+        val a = MediaRigMath.lerp(nearW[i], farW[i], 0.5f)
+        val b = MediaRigMath.lerp(nearW[j], farW[j], 0.5f)
+        clipSegment(rig, a, b)?.let { (ca, cb) ->
+            val seg = FloatArray(4)
+            px(ca, seg, 0)
+            px(cb, seg, 2)
+            stroke.color = CartridgeShell.shade(color, 0.72f)
+            stroke.strokeWidth = 1.1f
+            canvas.drawLine(seg[0], seg[1], seg[2], seg[3], stroke)
+        }
+    }
+    paint.colorFilter = null
+}
+
+/** The part of segment [a]-[b] on the kept side of every clip plane, or null. */
+private fun clipSegment(rig: MediaRig, a: FloatArray, b: FloatArray): Pair<FloatArray, FloatArray>? {
+    var p = a
+    var q = b
+    for (pl in rig.clip) {
+        fun side(x: FloatArray) = (x[0] - pl[0]) * pl[3] + (x[1] - pl[1]) * pl[4] + (x[2] - pl[2]) * pl[5]
+        val sp = side(p)
+        val sq = side(q)
+        if (sp < 0f && sq < 0f) return null
+        if (sp < 0f) p = MediaRigMath.lerp(p, q, sp / (sp - sq))
+        else if (sq < 0f) q = MediaRigMath.lerp(p, q, sp / (sp - sq))
+    }
+    return p to q
 }
 
 /** Screen area the label would have if seen square-on at the same distance (for face shading). */

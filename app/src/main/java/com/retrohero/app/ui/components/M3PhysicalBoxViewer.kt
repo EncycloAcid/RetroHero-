@@ -1653,10 +1653,9 @@ internal fun Physical3dStageCanvas(
 }
 
 /**
- * Renders a real LaunchBox transparent-PNG cartridge scan with true alpha-extruded 3D thickness!
- * Because each depth slice is stamped directly from the real scan's alpha silhouette, notched NES
- * corners, curved SNES shoulders, and sculpted GB/N64 profiles extrude cleanly in 3D with zero
- * rectangular bounding-box outline or ghost shadow over transparent cutouts.
+ * Renders a cartridge (a real LaunchBox scan or a drawn one) as a solid shell: the outline of the
+ * picture is traced once and pushed back through the cartridge's depth as continuous lit walls,
+ * so notched NES corners, curved SNES shoulders and the GB/N64 profiles stay true in 3D.
  */
 private fun draw3dRealCartridgeScan(
     native: AndroidCanvas,
@@ -1706,42 +1705,26 @@ private fun draw3dRealCartridgeScan(
     val totalShiftX = (-sin(yawRad).toFloat() * halfD * 1.40f) * if (isFront) 1f else -1f
     val totalShiftY = (sin(pitchRad).toFloat() * halfD * 1.10f) * if (isFront) 1f else -1f
 
-    // Draw 7 shaded alpha-silhouette depth slices from back to front for genuine 3D molded thickness
-    val slices = 7
-    val slicePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    val sliceDst = FloatArray(8)
+    // Solid molded walls between the near outline and the far one (see CartridgeShell).
     srcPts[0] = 0f; srcPts[1] = 0f
     srcPts[2] = sw; srcPts[3] = 0f
     srcPts[4] = sw; srcPts[5] = sh
     srcPts[6] = 0f; srcPts[7] = sh
-
-    for (i in slices downTo 1) {
-        val t = i.toFloat() / slices.toFloat()
-        val ox = totalShiftX * t
-        val oy = totalShiftY * t
-        for (pIdx in 0..3) {
-            sliceDst[pIdx * 2] = d[pIdx * 2] + ox
-            sliceDst[pIdx * 2 + 1] = d[pIdx * 2 + 1] + oy
-        }
-        if (polyMatrix.setPolyToPoly(srcPts, 0, sliceDst, 0, 4)) {
-            // Subtle molded clamshell parting seam at the middle slice
-            val isSeamSlice = i == (slices / 2 + 1)
-            val sliceShade = if (isSeamSlice) {
-                (0.54f * mainFace.shade).coerceIn(0.32f, 0.72f)
-            } else {
-                ((0.88f - t * 0.22f) * mainFace.shade).coerceIn(0.45f, 0.94f)
-            }
-            slicePaint.colorFilter = android.graphics.PorterDuffColorFilter(
-                shadeArgb(shellArgb, sliceShade),
-                PorterDuff.Mode.SRC_IN,
-            )
-            native.save()
-            native.concat(polyMatrix)
-            native.drawBitmap(silhouetteBmp, 0f, 0f, slicePaint)
-            native.restore()
-        }
+    val outline = CartridgeShell.outlineOf(silhouetteBmp)
+    if (outline != null && polyMatrix.setPolyToPoly(srcPts, 0, d, 0, 4)) {
+        val nearMap = Matrix(polyMatrix).apply { preScale(sw, sh) }
+        CartridgeShell.drawWalls(
+            canvas = native,
+            outline = outline,
+            near = nearMap,
+            shiftX = totalShiftX,
+            shiftY = totalShiftY,
+            shellArgb = shellArgb,
+            light = (0.55f + 0.45f * mainFace.shade).coerceIn(0.6f, 1.05f),
+            fill = fillPaint,
+            stroke = CartridgeShell.strokePaint(),
+        )
     }
-    slicePaint.colorFilter = null
 
     // Draw the crisp front scan (or pre-masked rear shell) directly with GPU-native LightingColorFilter
     // (NO saveLayer inside a perspective matrix, which can clip/corrupt on hardware-accelerated Android GPUs!)
@@ -1904,22 +1887,20 @@ private fun draw3dOpticalDisc(
         val shellPath = buildUmdShellPath(bw, bh)
         val rimShiftX = -sin(Math.toRadians(yawDeg.toDouble())).toFloat() * 8.5f
         val rimShiftY = sin(Math.toRadians(pitchDeg.toDouble())).toFloat() * 6.0f
-        for (slice in 3 downTo 1) {
-            val t = slice / 3f
-            val rimDst = floatArrayOf(
-                d[0] + rimShiftX * t, d[1] + rimShiftY * t,
-                d[2] + rimShiftX * t, d[3] + rimShiftY * t,
-                d[4] + rimShiftX * t, d[5] + rimShiftY * t,
-                d[6] + rimShiftX * t, d[7] + rimShiftY * t,
+        val umdOutline = CartridgeShell.outlineOf(shellPath, bw, bh)
+        if (umdOutline != null && polyMatrix.setPolyToPoly(srcPts, 0, d, 0, 4)) {
+            CartridgeShell.drawWalls(
+                canvas = native,
+                outline = umdOutline,
+                near = Matrix(polyMatrix).apply { preScale(bw, bh) },
+                shiftX = rimShiftX,
+                shiftY = rimShiftY,
+                shellArgb = AndroidColor.rgb(232, 237, 246),
+                light = (0.6f + 0.4f * mainFace.shade).coerceIn(0.7f, 1.05f),
+                fill = fillPaint,
+                stroke = CartridgeShell.strokePaint(),
+                seam = false,
             )
-            if (polyMatrix.setPolyToPoly(srcPts, 0, rimDst, 0, 4)) {
-                native.save()
-                native.concat(polyMatrix)
-                fillPaint.shader = null
-                fillPaint.color = if (slice == 2) AndroidColor.rgb(186, 194, 208) else AndroidColor.rgb(228, 234, 244)
-                native.drawPath(shellPath, fillPaint)
-                native.restore()
-            }
         }
 
         if (polyMatrix.setPolyToPoly(srcPts, 0, d, 0, 4)) {
